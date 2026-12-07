@@ -80,7 +80,7 @@ void writeEnvironment(const fs::path& directory, const std::string& name) {
 }
 
 bool isSkeleton(const fs::path& directory) {
-    return !directory.empty() && fs::exists(directory / "packages") && fs::exists(directory / "app") &&
+    return !directory.empty() && fs::exists(directory / "laravelcpp.json") && fs::exists(directory / "app") &&
            fs::exists(directory / "public");
 }
 

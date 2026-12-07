@@ -2,6 +2,13 @@
   "name": "laravelcpp/laravelcpp",
   "description": "LaravelCpp application skeleton",
   "type": "project",
+  "repositories": [
+    {
+      "type": "github",
+      "url": "stepanusjanu19/laravelcpp-packages",
+      "ref": "main"
+    }
+  ],
   "require": {
     "illuminate/foundation": "*",
     "illuminate/http": "*",

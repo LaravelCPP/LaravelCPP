@@ -37,17 +37,23 @@ cd ..\my-app
 laravelcpp artisan serve
 ```
 
-The generated folder gets its own `laravelcpp` binary, framework, routes, views and `.env`.
+The generated folder gets its own `laravelcpp` binary, `laravelcpp.json`, routes, views and `.env`.
+Engine packages are **not** copied: they are fetched from the private registry on first build.
 
 ## Composer-style packages (C++)
 
 The framework is no longer a single `framework/` folder. It is split into
-Composer-style packages under `packages/illuminate/*`, each with its own
-`package.json` and `require` list. The application declares what it needs in
-`laravelcpp.json` (the `composer.json` equivalent):
+Composer-style packages kept in the private registry repo
+[`stepanusjanu19/laravelcpp-packages`](https://github.com/stepanusjanu19/laravelcpp-packages)
+(one `illuminate/*` directory per component, each with its own `package.json`
+and `require` list). The application declares what it needs in `laravelcpp.json`
+(the `composer.json` equivalent):
 
 ```json
 {
+  "repositories": [
+    { "type": "github", "url": "stepanusjanu19/laravelcpp-packages", "ref": "main" }
+  ],
   "require": {
     "illuminate/foundation": "*",
     "illuminate/http": "*",
@@ -61,10 +67,18 @@ Composer-style packages under `packages/illuminate/*`, each with its own
 `vendor/autoload.php`) and `vendor/packages.cmake` (include paths for CMake).
 `build.ps1` runs it automatically when `laravelcpp.json` changes.
 
+Package lookup order: a local `packages/<vendor>/<name>` directory wins; otherwise
+the package is fetched from the registry declared in `repositories`. The registry
+archive is downloaded through the GitHub API, so a private repo needs a token:
+
 ```powershell
-# manual package install / update
+# uses GITHUB_TOKEN if set, otherwise `gh auth token`
 pwsh -NoProfile -File .\tools\vendor.ps1
 ```
+
+To publish a package change, edit it in the registry repo, rerun
+`tools/build-index.ps1` there, commit and push `main`. Consumers pick it up on the
+next vendor run.
 
 The HTTP engine itself lives in `illuminate/server` (native socket server) and
 `illuminate/http` (request/response), both required by `illuminate/foundation`

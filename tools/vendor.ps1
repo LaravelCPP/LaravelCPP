@@ -6,9 +6,64 @@ function Read-Manifest([string]$path) {
     return Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
 }
 
+function Resolve-Token([string]$configured) {
+    if ($configured) { return $configured }
+    if ($env:GITHUB_TOKEN) { return $env:GITHUB_TOKEN }
+    try { return (& gh auth token 2>$null) } catch { return $null }
+}
+
+function Get-Registry([object]$repository) {
+    $slug = $repository.url
+    if ($slug -match '^https?://') { $slug = ($slug -replace '^https?://[^/]+/', '') -replace '\.git$', '' }
+    $ref = if ($repository.ref) { $repository.ref } else { "main" }
+    $cacheRoot = Join-Path $env:LOCALAPPDATA "laravelcpp/registry"
+    $cache = Join-Path $cacheRoot (($slug -replace '/', '-') + "-" + $ref)
+
+    if (Test-Path -LiteralPath (Join-Path $cache "packages.json")) { return $cache }
+
+    New-Item -ItemType Directory -Path $cacheRoot -Force | Out-Null
+    $archive = Join-Path $cacheRoot (($slug -replace '/', '-') + "-" + $ref + ".zip")
+    $url = "https://api.github.com/repos/$slug/zipball/$ref"
+    $token = Resolve-Token $repository.token
+
+    Write-Host "Fetching package registry from $slug@$ref ..." -ForegroundColor Cyan
+    $headers = @{ "Accept" = "application/vnd.github+json" }
+    if ($token) { $headers["Authorization"] = "token $token" }
+    Invoke-WebRequest -Uri $url -Headers $headers -OutFile $archive
+
+    $extract = Join-Path $cacheRoot (($slug -replace '/', '-') + "-" + $ref + "-extract")
+    if (Test-Path -LiteralPath $extract) { Remove-Item -LiteralPath $extract -Recurse -Force }
+    Expand-Archive -LiteralPath $archive -DestinationPath $extract -Force
+    $inner = Get-ChildItem -LiteralPath $extract -Directory | Select-Object -First 1
+    if (Test-Path -LiteralPath $cache) { Remove-Item -LiteralPath $cache -Recurse -Force }
+    Move-Item -LiteralPath $inner.FullName -Destination $cache
+    Remove-Item -LiteralPath $extract -Recurse -Force
+    Remove-Item -LiteralPath $archive -Force
+    return $cache
+}
+
+function Find-Package([string]$name, [object]$registry) {
+    $local = Join-Path (Get-Location) (Join-Path "packages" $name)
+    if (Test-Path -LiteralPath (Join-Path $local "package.json")) {
+        return @{ path = $local; manifest = (Read-Manifest (Join-Path $local "package.json")) }
+    }
+
+    $indexPath = Join-Path $registry "packages.json"
+    $index = Read-Manifest $indexPath
+    $entry = $index.packages.$name
+    if (-not $entry) { throw "Package [$name] not found locally or in registry $registry." }
+    $path = Join-Path $registry $entry.path
+    return @{ path = $path; manifest = (Read-Manifest (Join-Path $path "package.json")) }
+}
+
 $root = Read-Manifest "laravelcpp.json"
-$registry = Join-Path (Get-Location) "packages"
 $vendor = Join-Path (Get-Location) "vendor"
+
+$registry = $null
+if ($root.repositories) {
+    $repository = @($root.repositories) | Where-Object { $_.type -eq "github" -or $_.type -eq "vcs" } | Select-Object -First 1
+    if ($repository) { $registry = Get-Registry $repository }
+}
 
 $resolved = [ordered]@{}
 $queue = New-Object System.Collections.Queue
@@ -18,13 +73,11 @@ while ($queue.Count -gt 0) {
     $name = $queue.Dequeue()
     if ($resolved.Contains($name)) { continue }
 
-    $parts = $name.Split("/")
-    $packageDirectory = Join-Path $registry (Join-Path $parts[0] $parts[1])
-    $manifest = Read-Manifest (Join-Path $packageDirectory "package.json")
-    $resolved[$name] = @{ path = $packageDirectory; manifest = $manifest }
+    $package = Find-Package $name $registry
+    $resolved[$name] = $package
 
-    if ($manifest.require) {
-        foreach ($dependency in $manifest.require.PSObject.Properties.Name) {
+    if ($package.manifest.require) {
+        foreach ($dependency in $package.manifest.require.PSObject.Properties.Name) {
             if (-not $resolved.Contains($dependency)) { $queue.Enqueue($dependency) }
         }
     }

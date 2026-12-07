@@ -1,8 +1,0 @@
-{
-  "name": "illuminate/contracts",
-  "description": "Framework interfaces and contracts",
-  "version": "1.0.0",
-  "require": {
-    "illuminate/http": "*"
-  }
-}

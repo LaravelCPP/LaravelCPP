@@ -1,8 +1,0 @@
-{
-  "name": "illuminate/config",
-  "description": "Configuration repository",
-  "version": "1.0.0",
-  "require": {
-    "illuminate/support": "*"
-  }
-}

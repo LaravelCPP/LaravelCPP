@@ -1,8 +1,0 @@
-{
-  "name": "illuminate/container",
-  "description": "Service container and dependency injection",
-  "version": "1.0.0",
-  "require": {
-    "illuminate/support": "*"
-  }
-}

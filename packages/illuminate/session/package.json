@@ -1,9 +1,0 @@
-{
-  "name": "illuminate/session",
-  "description": "HTTP session store",
-  "version": "1.0.0",
-  "require": {
-    "illuminate/http": "*",
-    "illuminate/support": "*"
-  }
-}
