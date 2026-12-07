@@ -88,8 +88,13 @@ Supported repository types:
   `gh auth token`, a public one needs nothing.
 
 ```powershell
-# no token needed for a public url registry
-pwsh -NoProfile -File .\tools\vendor.ps1
+# artisan equivalents (no token needed for a public url registry)
+laravelcpp artisan vendor:install   # resolve + install packages into vendor/
+laravelcpp artisan vendor:update    # force refresh (clears cache, re-downloads)
+laravelcpp artisan vendor:list      # show installed packages
+
+# or run the resolver directly
+pwsh -NoProfile -File .\tools\vendor.ps1 [-Force]
 ```
 
 To publish a package change, edit it in the registry repo, rerun

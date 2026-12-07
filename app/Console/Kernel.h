@@ -36,6 +36,8 @@ public:
         if (command == "migrate:rollback") return migrateRollback(argc, argv);
         if (command == "db:seed") return seed();
         if (command == "key:generate") return keyGenerate();
+        if (command == "vendor:install" || command == "vendor:update") return vendorInstall(command);
+        if (command == "vendor:list") return vendorList();
         if (command == "make:controller") return makeController(argc, argv);
         if (command == "make:model") return makeModel(argc, argv);
         if (command == "make:middleware") return makeMiddleware(argc, argv);
@@ -56,6 +58,9 @@ private:
         std::cout << "  migrate:rollback   Roll back the last migration batch\n";
         std::cout << "  db:seed            Seed the database\n";
         std::cout << "  key:generate       Set the application key\n";
+        std::cout << "  vendor:install     Resolve and install engine packages into vendor/\n";
+        std::cout << "  vendor:update      Re-resolve engine packages and refresh vendor/\n";
+        std::cout << "  vendor:list        List installed engine packages\n";
         std::cout << "  route:list         List registered routes\n";
         std::cout << "  config:show        Show application configuration\n";
         std::cout << "  make:controller    Create a controller class\n";
@@ -203,6 +208,51 @@ private:
         for (const auto& line : lines) stream << line << "\n";
 
         std::cout << "  INFO  Application key set successfully.\n";
+        return 0;
+    }
+
+    int vendorInstall(const std::string& command) {
+        const std::string script = app_.basePath("tools/vendor.ps1");
+        if (!std::ifstream(script)) {
+            std::cout << "  ERROR  Package resolver not found at tools/vendor.ps1\n";
+            return 1;
+        }
+
+        const bool force = command == "vendor:update";
+        std::cout << "\n  INFO  Resolving engine packages" << (force ? " (force refresh)" : "") << "...\n"
+                  << std::flush;
+
+        std::string invocation = "pwsh -NoProfile -File \"" + script + "\"";
+        if (force) invocation += " -Force";
+        const int status = std::system(invocation.c_str());
+        if (status != 0) {
+            std::cout << "  ERROR  Package resolution failed.\n";
+            return status;
+        }
+
+        std::cout << "  INFO  Engine packages installed into vendor/.\n";
+        return 0;
+    }
+
+    int vendorList() {
+        const std::string path = app_.basePath("vendor/packages.cmake");
+        if (!std::ifstream(path)) {
+            std::cout << "\n  No vendor packages installed. Run: artisan vendor:install\n\n";
+            return 0;
+        }
+
+        std::cout << "\n  INSTALLED PACKAGES\n";
+        std::ifstream stream(path);
+        std::string line;
+        while (std::getline(stream, line)) {
+            const auto marker = line.rfind("vendor/");
+            if (marker == std::string::npos) continue;
+            std::string name = line.substr(marker + 7);
+            const auto quote = name.find('"');
+            if (quote != std::string::npos) name = name.substr(0, quote);
+            std::cout << "  - " << name << "\n";
+        }
+        std::cout << "\n";
         return 0;
     }
 

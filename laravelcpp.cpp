@@ -109,7 +109,8 @@ void printUsage() {
     std::cout << "  Artisan commands:\n";
     std::cout << "    about, dev, serve, migrate, migrate:fresh, migrate:status,\n";
     std::cout << "    migrate:rollback, db:seed, key:generate, route:list,\n";
-    std::cout << "    config:show, make:controller, make:model, make:middleware\n\n";
+    std::cout << "    config:show, make:controller, make:model, make:middleware,\n";
+    std::cout << "    vendor:install, vendor:update, vendor:list\n\n";
 }
 
 int createApplication(const fs::path& executable, const std::string& name) {

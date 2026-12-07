@@ -1,5 +1,12 @@
+param([switch]$Force)
+
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath (Join-Path $PSScriptRoot "..")
+
+if ($Force) {
+    $cacheRoot = Join-Path $env:LOCALAPPDATA "laravelcpp/registry"
+    if (Test-Path -LiteralPath $cacheRoot) { Remove-Item -LiteralPath $cacheRoot -Recurse -Force }
+}
 
 function Read-Manifest([string]$path) {
     if (-not (Test-Path -LiteralPath $path)) { throw "Manifest not found: $path" }
