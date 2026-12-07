@@ -52,7 +52,11 @@ and `require` list). The application declares what it needs in `laravelcpp.json`
 ```json
 {
   "repositories": [
-    { "type": "github", "url": "stepanusjanu19/laravelcpp-packages", "ref": "main" }
+    {
+      "type": "url",
+      "url": "https://raw.githubusercontent.com/stepanusjanu19/laravelcpp-packages-dist/main",
+      "sha256": "<sha256 of packages.json>"
+    }
   ],
   "require": {
     "illuminate/foundation": "*",
@@ -62,17 +66,29 @@ and `require` list). The application declares what it needs in `laravelcpp.json`
 }
 ```
 
+The `url` repository needs **no GitHub token**: it is a public static host (here,
+a public dist repo on raw.githubusercontent.com) serving `packages.json` plus
+`dist/<vendor>/<name>.zip`. Every zip is verified against the `sha256` recorded
+in the index, and the index itself is verified against the `sha256` pinned in
+`laravelcpp.json`, so a tampered or corrupted download aborts the install.
+Setting `LARAVELCPP_REGISTRY_SECRET` (and publishing `packages.json.sig` from
+`tools/build-index.ps1`) adds an HMAC-SHA256 signature check on the index.
+
 `tools/vendor.ps1` resolves the dependency graph and copies the packages into
 `vendor/`, generating `vendor/autoload.h` (the C++ equivalent of
 `vendor/autoload.php`) and `vendor/packages.cmake` (include paths for CMake).
 `build.ps1` runs it automatically when `laravelcpp.json` changes.
 
 Package lookup order: a local `packages/<vendor>/<name>` directory wins; otherwise
-the package is fetched from the registry declared in `repositories`. The registry
-archive is downloaded through the GitHub API, so a private repo needs a token:
+the package is fetched from the first working repository in `repositories`.
+Supported repository types:
+
+- `url` — tokenless static host serving `packages.json` + `dist/*.zip` (recommended).
+- `github` / `vcs` — GitHub zipball; a **private** repo needs `GITHUB_TOKEN` or
+  `gh auth token`, a public one needs nothing.
 
 ```powershell
-# uses GITHUB_TOKEN if set, otherwise `gh auth token`
+# no token needed for a public url registry
 pwsh -NoProfile -File .\tools\vendor.ps1
 ```
 
