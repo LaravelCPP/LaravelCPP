@@ -1,0 +1,41 @@
+@extends('layouts.app')
+
+@section('title', 'Dashboard')
+
+@section('content')
+    <div class="section-head" style="margin-top:0">
+        <div>
+            <span class="badge ok">● auth middleware</span>
+            <h1 style="font-size:2rem;margin:.7rem 0 0">Dashboard</h1>
+            <p class="muted" style="margin:.35rem 0 0">Signed in as {{ $user.name }} ({{ $user.email }})</p>
+        </div>
+        <a class="btn btn-ghost" href="/users">Manage users</a>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <div class="stat">{{ $userCount }}</div>
+            <p class="stat-label">Users</p>
+            <p>Total records behind the Eloquent-style model.</p>
+        </div>
+        <div class="card">
+            <div class="stat">session</div>
+            <p class="stat-label">Guard driver</p>
+            <p>Authenticated through <span class="mono">AuthManager</span> + file session store.</p>
+        </div>
+        <div class="card">
+            <div class="stat">{{ $routeCount }}</div>
+            <p class="stat-label">Routes</p>
+            <p>Loaded by <span class="mono">RouteServiceProvider</span>.</p>
+        </div>
+    </div>
+
+    <div class="card" style="margin-top:1rem">
+        <h2>Session details</h2>
+        <dl class="kv">
+            <dt>User ID</dt><dd class="mono">{{ $user.id }}</dd>
+            <dt>Auth token</dt><dd class="mono">{{ $user.api_token }}</dd>
+            <dt>Environment</dt><dd class="mono">{{ config('app.env') }}</dd>
+        </dl>
+    </div>
+@endsection

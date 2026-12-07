@@ -1,0 +1,30 @@
+@extends('layouts.app')
+
+@section('title', 'Log in')
+
+@section('content')
+    <div class="login-wrap">
+        <div class="brand" style="justify-content:center">
+            <span class="mark">C++</span>
+            <span>{{ config('app.name') }}<small>Sign in</small></span>
+        </div>
+        <div class="card">
+            <h1 style="font-size:1.45rem;margin:0 0 .3rem">Welcome back</h1>
+            <p class="muted">Use a seeded account to enter the protected dashboard.</p>
+
+            @if($error)
+                <div class="flash" style="margin-top:1rem">{{ $error }}</div>
+            @endif
+
+            <form method="post" action="/login">
+                @csrf
+                <label for="email">Email</label>
+                <input id="email" name="email" value="budi@example.com">
+                <label for="password">Password</label>
+                <input id="password" type="password" name="password" value="secret123">
+                <button class="btn btn-primary" style="width:100%;justify-content:center" type="submit">Sign in</button>
+            </form>
+            <p class="muted" style="font-size:.8rem;margin-top:1rem">Seeded: budi@example.com / secret123</p>
+        </div>
+    </div>
+@endsection

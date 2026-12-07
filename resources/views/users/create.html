@@ -1,0 +1,35 @@
+@extends('layouts.app')
+
+@section('title', 'Create user')
+
+@section('content')
+    <div class="section-head" style="margin-top:0">
+        <div>
+            <span class="badge">● Form request</span>
+            <h1 style="font-size:2rem;margin:.7rem 0 0">Create user</h1>
+        </div>
+        <a class="btn btn-ghost" href="/users">Back</a>
+    </div>
+
+    <div class="card" style="max-width:560px">
+        <form method="post" action="/users">
+            @csrf
+            <label for="name">Name</label>
+            <input id="name" name="name" value="{{ old('name') }}">
+            @if($errors.name)
+                <div class="error">{{ $errors.name[0] }}</div>
+            @endif
+            <label for="email">Email</label>
+            <input id="email" name="email" value="{{ old('email') }}">
+            @if($errors.email)
+                <div class="error">{{ $errors.email[0] }}</div>
+            @endif
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password">
+            @if($errors.password)
+                <div class="error">{{ $errors.password[0] }}</div>
+            @endif
+            <button class="btn btn-primary" type="submit">Create user</button>
+        </form>
+    </div>
+@endsection

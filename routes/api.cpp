@@ -1,0 +1,40 @@
+#include "routes/routes.h"
+
+#include "Illuminate/Foundation/Application.h"
+#include "Illuminate/Http/Request.h"
+#include "Illuminate/Http/Response.h"
+#include "app/Http/Controllers/Api/UserController.h"
+#include "app/Http/Controllers/HomeController.h"
+
+namespace Routes {
+
+void registerApiRoutes(Illuminate::Application& app, Illuminate::Routing::Router& router) {
+    using Illuminate::Http::Request;
+    using Illuminate::Http::Response;
+
+    router.get("/health", [&app](Request& request) {
+        return app.make<App::Http::Controllers::HomeController>()->health(request);
+    })->name("api.health");
+
+    router.get("/users", [&app](Request& request) {
+        return app.make<App::Http::Controllers::Api::UserController>()->index(request);
+    })->name("api.users.index");
+
+    router.post("/users", [&app](Request& request) {
+        return app.make<App::Http::Controllers::Api::UserController>()->store(request);
+    })->name("api.users.store");
+
+    router.get("/users/{user}", [&app](Request& request) {
+        return app.make<App::Http::Controllers::Api::UserController>()->show(request);
+    })->middleware({"auth"})->name("api.users.show");
+
+    router.put("/users/{user}", [&app](Request& request) {
+        return app.make<App::Http::Controllers::Api::UserController>()->update(request);
+    })->middleware({"auth"})->name("api.users.update");
+
+    router.delete_("/users/{user}", [&app](Request& request) {
+        return app.make<App::Http::Controllers::Api::UserController>()->destroy(request);
+    })->middleware({"auth"})->name("api.users.destroy");
+}
+
+}

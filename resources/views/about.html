@@ -1,0 +1,53 @@
+@extends('layouts.app')
+
+@section('title', 'About')
+
+@section('content')
+    <section class="hero" style="padding-top:1rem">
+        <span class="badge">Framework map</span>
+        <h1 style="font-size:2.2rem">Laravel concepts, C++ implementation</h1>
+        <p class="lead">
+            The same directory conventions and request lifecycle as the official Laravel installation guide,
+            with a native toolchain instead of PHP, Composer and Artisan.
+        </p>
+    </section>
+
+    <div class="grid" style="margin-top:1.4rem">
+        <div class="card">
+            <h3>Installation</h3>
+            <p><span class="mono">laravelcpp new my-app</span> scaffolds an application, writes <code>.env</code>, then <code>build.ps1</code> compiles it.</p>
+        </div>
+        <div class="card">
+            <h3>Configuration</h3>
+            <p><code>.env</code> + <span class="mono">config/*.cpp</span> loaded into a dot-notation repository, exactly like Laravel's config repository.</p>
+        </div>
+        <div class="card">
+            <h3>Database</h3>
+            <p>Migrations, seeders and an Eloquent-style model layer backed by a JSON driver at <code>database/database.json</code>.</p>
+        </div>
+    </div>
+
+    <div class="section-head"><h2>Directory mapping</h2><span>Laravel → LaravelCpp</span></div>
+    <div class="card">
+        <table>
+            <thead><tr><th>Laravel</th><th>LaravelCpp</th></tr></thead>
+            <tbody>
+            <tr><td class="mono">public/index.php</td><td class="mono">public/index.cpp</td></tr>
+            <tr><td class="mono">bootstrap/app.php</td><td class="mono">bootstrap/app.cpp</td></tr>
+            <tr><td class="mono">app/Http/Kernel.php</td><td class="mono">app/Http/Kernel.h</td></tr>
+            <tr><td class="mono">app/Http/Middleware</td><td class="mono">app/Http/Middleware</td></tr>
+            <tr><td class="mono">routes/web.php, routes/api.php</td><td class="mono">routes/web.cpp, routes/api.cpp</td></tr>
+            <tr><td class="mono">resources/views/*.blade.php</td><td class="mono">resources/views/*.html</td></tr>
+            <tr><td class="mono">database/migrations</td><td class="mono">database/migrations/migrations.h</td></tr>
+            <tr><td class="mono">artisan</td><td class="mono">artisan.cpp</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <div class="section-head"><h2>Artisan commands</h2><span>native console</span></div>
+    <div class="grid">
+        <div class="card"><h3>dev</h3><p>Start the HTTP development server on port 8000.</p></div>
+        <div class="card"><h3>migrate / migrate:fresh</h3><p>Run or rebuild the schema and seed demo data.</p></div>
+        <div class="card"><h3>make:controller / model / middleware</h3><p>Scaffold new framework classes with the right conventions.</p></div>
+    </div>
+@endsection

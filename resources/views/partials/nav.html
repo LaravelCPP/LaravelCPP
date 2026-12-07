@@ -1,0 +1,11 @@
+<a href="/" class="{{ request_path('/') ? 'active' : '' }}">Home</a>
+<a href="/about" class="{{ request_path('/about') ? 'active' : '' }}">About</a>
+<a href="/users" class="{{ request_path('/users') ? 'active' : '' }}">Users</a>
+<a href="/dashboard" class="{{ request_path('/dashboard') ? 'active' : '' }}">Dashboard</a>
+<a href="/api/health" target="_blank">API</a>
+@if(auth_check())
+    <a href="/logout" onclick="event.preventDefault(); document.getElementById('logout-form').submit();">Log out</a>
+    <form id="logout-form" method="post" action="/logout" hidden>@csrf</form>
+@else
+    <a href="/login">Log in</a>
+@endif

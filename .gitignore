@@ -1,0 +1,18 @@
+build/
+build-*/
+*.bin
+*.o
+*.obj
+.env
+
+# single native binary (extensionless + Windows aliases)
+laravelcpp
+laravelcpp.exe
+laravelcpp.cmd
+artisan.cmd
+
+database/database.json
+storage/framework/database.json
+storage/framework/sessions/*.json
+storage/framework/cache/throttle/
+storage/logs/*.log

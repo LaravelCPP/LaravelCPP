@@ -1,0 +1,38 @@
+@extends('layouts.app')
+
+@section('title', $user.name)
+
+@section('content')
+    <div class="section-head" style="margin-top:0">
+        <a class="btn btn-ghost btn-sm" href="/users">← Back to users</a>
+        <span class="badge">● User #{{ $user.id }}</span>
+    </div>
+
+    <div class="grid-2">
+        <div class="card">
+            <div class="profile-head">
+                <span class="avatar">{{ strtoupper(substr($user.name, 0, 1)) }}</span>
+                <div>
+                    <h1 style="font-size:1.6rem;margin:0">{{ $user.name }}</h1>
+                    <p class="muted" style="margin:.2rem 0 0">{{ $user.email }}</p>
+                </div>
+            </div>
+            <dl class="kv">
+                <dt>ID</dt><dd class="mono">{{ $user.id }}</dd>
+                <dt>Email</dt><dd>{{ $user.email }}</dd>
+                <dt>Created</dt><dd class="mono">{{ $user.created_at }}</dd>
+                <dt>API token</dt><dd class="mono">{{ $user.api_token }}</dd>
+            </dl>
+        </div>
+
+        <div class="card">
+            <h2>Danger zone</h2>
+            <p class="muted">Deleting a user goes through the resource controller <span class="mono">destroy</span> action.</p>
+            <form method="post" action="/users/{{ $user.id }}">
+                @csrf
+                @method('DELETE')
+                <button class="btn btn-primary" type="submit">Delete user</button>
+            </form>
+        </div>
+    </div>
+@endsection

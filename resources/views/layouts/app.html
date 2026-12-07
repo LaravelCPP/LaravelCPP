@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>@yield('title', config('app.name')) · LaravelCpp</title>
+    <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<div class="shell">
+    <header class="topbar">
+        <a class="brand" href="/">
+            <span class="mark">C++</span>
+            <span>{{ config('app.name') }}<small>Laravel structure</small></span>
+        </a>
+        <nav class="nav">
+            @include('partials.nav')
+        </nav>
+    </header>
+
+    <main>
+        @yield('content')
+    </main>
+
+    <footer>
+        <div class="inner">
+            <span>{{ config('app.name') }} v{{ config('app.version') }} · {{ config('app.cxx') }} · Laravel-style architecture</span>
+            <span>Rendered by the LaravelCpp view engine</span>
+        </div>
+    </footer>
+</div>
+</body>
+</html>

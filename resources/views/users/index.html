@@ -1,0 +1,74 @@
+@extends('layouts.app')
+
+@section('title', 'Users')
+
+@section('content')
+    <div class="section-head" style="margin-top:0">
+        <div>
+            <span class="badge ok">● Resource controller</span>
+            <h1 style="font-size:2rem;margin:.7rem 0 0">Users</h1>
+            <p class="muted" style="margin:.35rem 0 0">Web CRUD backed by the auth, session and validation layers.</p>
+        </div>
+        <a class="btn btn-primary" href="/users/create">New user</a>
+    </div>
+
+    @if($errors.name or $errors.email or $errors.password)
+        <div class="flash">Please fix the highlighted fields and submit again.</div>
+    @endif
+
+    <div class="grid-2">
+        <div class="card">
+            <table>
+                <thead>
+                <tr><th>User</th><th>Email</th><th>Actions</th></tr>
+                </thead>
+                <tbody>
+                @foreach($users as $user)
+                    <tr>
+                        <td>
+                            <div class="person">
+                                <span class="avatar">{{ strtoupper(substr($user.name, 0, 1)) }}</span>
+                                {{ $user.name }}
+                            </div>
+                        </td>
+                        <td class="muted">{{ $user.email }}</td>
+                        <td>
+                            <a class="btn btn-ghost btn-sm" href="/users/{{ $user.id }}">Show</a>
+                        </td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+            @if(count($users) == 0)
+                <p class="muted" style="padding:1rem 0">No users yet. Use the form to create the first one.</p>
+            @endif
+        </div>
+
+        <div class="card">
+            <h2>Create user</h2>
+            <p class="muted">Validated by <span class="mono">StoreUserRequest</span>.</p>
+            <form method="post" action="/users">
+                @csrf
+                <label for="name">Name</label>
+                <input id="name" name="name" value="{{ old('name') }}" placeholder="Jane Doe">
+                @if($errors.name)
+                    <div class="error">{{ $errors.name[0] }}</div>
+                @endif
+
+                <label for="email">Email</label>
+                <input id="email" name="email" value="{{ old('email') }}" placeholder="jane@example.com">
+                @if($errors.email)
+                    <div class="error">{{ $errors.email[0] }}</div>
+                @endif
+
+                <label for="password">Password</label>
+                <input id="password" type="password" name="password" placeholder="Minimum 6 characters">
+                @if($errors.password)
+                    <div class="error">{{ $errors.password[0] }}</div>
+                @endif
+
+                <button class="btn btn-primary" type="submit">Create user</button>
+            </form>
+        </div>
+    </div>
+@endsection

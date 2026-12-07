@@ -1,0 +1,83 @@
+@extends('layouts.app')
+
+@section('title', 'Welcome')
+
+@section('content')
+    <section class="hero">
+        <span class="badge">● Laravel structure · C++17 runtime</span>
+        <h1>The Laravel developer experience,<br>rewritten in <em>C++</em>.</h1>
+        <p class="lead">
+            {{ $message }} LaravelCpp mirrors Laravel's official architecture — service container, providers,
+            HTTP kernel, middleware pipeline, router, Eloquent-style models and a Blade-compatible view engine —
+            while compiling to a single native binary.
+        </p>
+        <div class="actions">
+            <a class="btn btn-primary" href="/users">Open the users CRUD</a>
+            <a class="btn btn-ghost" href="/about">How it maps to Laravel</a>
+            <a class="btn btn-ghost" href="/api/health" target="_blank">JSON API</a>
+        </div>
+    </section>
+
+    <div class="grid" style="margin-top:2.2rem">
+        <div class="card">
+            <div class="stat">{{ $userCount }}</div>
+            <p class="stat-label">Seeded users</p>
+            <p>Stored through the Eloquent-style model layer and JSON driver.</p>
+        </div>
+        <div class="card">
+            <div class="stat">{{ $routeCount }}</div>
+            <p class="stat-label">Registered routes</p>
+            <p>Web and API route files loaded by the route service provider.</p>
+        </div>
+        <div class="card">
+            <div class="stat">15</div>
+            <p class="stat-label">Default middleware</p>
+            <p>Session, CSRF, auth, throttle, bindings and global middleware.</p>
+        </div>
+    </div>
+
+    <div class="grid-2" style="margin-top:1rem">
+        <div class="card">
+            <h2>Try it from the browser</h2>
+            <p>Every Blade feature below is served by the native C++ renderer, not a PHP runtime.</p>
+            <div class="section-head"><h2>Recent users</h2><span>resources/views/welcome.html</span></div>
+            <table>
+                <thead>
+                <tr><th>User</th><th>Email</th><th></th></tr>
+                </thead>
+                <tbody>
+                @forelse($users as $user)
+                    <tr>
+                        <td>
+                            <div class="person">
+                                <span class="avatar">{{ strtoupper(substr($user.name, 0, 1)) }}</span>
+                                {{ $user.name }}
+                            </div>
+                        </td>
+                        <td class="muted">{{ $user.email }}</td>
+                        <td><a class="btn btn-ghost btn-sm" href="/users/{{ $user.id }}">View</a></td>
+                    </tr>
+                @empty
+                    <tr><td colspan="3" class="muted">No users yet. Run <span class="mono">artisan migrate --seed</span>.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card" style="padding:0">
+            <div class="term"><i></i><i></i><i></i></div>
+            <pre><span class="c">// one binary, all commands</span>
+<span class="k">$</span> laravelcpp artisan dev
+  INFO  Server running...
+
+<span class="c">// LaravelCpp request lifecycle</span>
+bootstrap/app.cpp
+  → Http\Kernel
+    → Pipeline (15 middleware)
+      → Router
+        → Controller
+          → Model / View
+→ Response</pre>
+        </div>
+    </div>
+@endsection

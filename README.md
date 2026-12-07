@@ -1,0 +1,180 @@
+# LaravelCpp
+
+A Laravel-style PHP framework **rewritten in C++17**. It follows the official Laravel
+[installation guide](https://laravel.com/docs/installation) structure — installer, `.env` configuration,
+migrations, seeders, service providers, HTTP kernel, middleware, routing, Eloquent-style models and a
+Blade-compatible view engine — compiled into **one native binary called `laravelcpp`**.
+
+The UI is Laravel-flavoured (dark, brand red, hero + cards) but implemented as **LaravelCpp**.
+
+## How you run it (the `php artisan` equivalent)
+
+In PHP you type `php artisan serve`. Here you type **`laravelcpp artisan serve`**: the first word is the
+runtime binary, `artisan` is the command group, then the command itself.
+
+Everything is bundled inside the project folder. The `laravelcpp` binary lives next to `app/`, `routes/`,
+`resources/`, so **nothing is installed into your environment and nothing is added to PATH**.
+
+```powershell
+# build the single binary inside the project (once, and after C++ changes)
+.\build.ps1
+
+# run artisan commands from the project directory
+laravelcpp artisan serve           # cmd / Windows Terminal
+.\laravelcpp artisan serve          # PowerShell (needs .\ because pwsh skips the cwd)
+.\serve.ps1                         # helper: build + serve
+```
+
+From `cmd.exe`, the bundled `artisan.cmd` also lets you type `artisan serve` directly.
+
+## Create a new project
+
+```powershell
+cd C:\file_my\learn\mini_laravel
+.\laravelcpp new ..\my-app          # or: laravelcpp new C:\projects\my-app
+cd ..\my-app
+.\build.ps1
+laravelcpp artisan serve
+```
+
+The generated folder gets its own `laravelcpp` binary, framework, routes, views and `.env`.
+
+## Requirements
+
+- Windows with PowerShell 7 (or any OS with a C++17 compiler)
+- `g++` (MinGW UCRT64 / MSYS2) or CMake 3.16+
+- No PHP, Composer, Node or Docker
+
+## Everyday workflow
+
+| Step | Command (from the project folder) |
+|---|---|
+| Start dev server | `laravelcpp artisan serve` / `.\laravelcpp artisan serve` |
+| Custom port | `laravelcpp artisan serve --host=0.0.0.0 --port=8080` |
+| Rebuild after C++ changes | `.\build.ps1` then restart the server |
+| View/CSS change only | refresh the browser (no rebuild) |
+| Create controller | `laravelcpp artisan make:controller ReportController` |
+| Create model | `laravelcpp artisan make:model Invoice` |
+| Create middleware | `laravelcpp artisan make:middleware EnsureTokenIsValid` |
+| Database | `laravelcpp artisan migrate`, `migrate:fresh --seed`, `migrate:status`, `migrate:rollback`, `db:seed` |
+| Inspect app | `laravelcpp artisan about`, `route:list`, `config:show`, `key:generate` |
+| One-shot request | `laravelcpp http GET /api/health` |
+
+> PowerShell does not search the current directory implicitly, so use `.\laravelcpp` there. In `cmd.exe`
+> the bare name works because `laravelcpp.exe` is in the project folder.
+
+## Command reference
+
+```
+laravelcpp list                 List all commands
+laravelcpp new <name>           Create a new application
+laravelcpp artisan <cmd>        Run an Artisan command
+laravelcpp <cmd>                Artisan shorthand (same as `laravelcpp artisan <cmd>`)
+laravelcpp http <METHOD> <PATH> [BODY|-] [HEADER:VALUE ...]
+laravelcpp --version            Show version
+```
+
+## Directory structure (Laravel → LaravelCpp)
+
+```
+app/
+  Console/Kernel.h                 artisan commands
+  Exceptions/Handler.h             404 / 422 / 500 rendering
+  Http/
+    Controllers/                   web + Api controllers
+    Kernel.h                       global middleware, groups, aliases
+    Middleware/                    15 default Laravel middleware
+    Requests/StoreUserRequest.h    form request validation
+  Models/User.h                    Eloquent-style model
+  Providers/                       AppServiceProvider, RouteServiceProvider
+  Services/GreetingService.h
+bootstrap/                         app bootstrap, providers, helpers
+config/app.cpp                     config repository (dot notation)
+database/                          migrations, seeders, JSON database
+framework/Illuminate/              Foundation, Container, Contracts, Routing,
+                                   Pipeline, Http, View, Database, Auth,
+                                   Validation, Config, Support
+public/http_cli.cpp                HTTP front controller (used by `laravelcpp http`)
+public/assets/app.css              LaravelCpp UI theme
+resources/views/                   Blade-style templates (*.html)
+routes/web.cpp, routes/api.cpp     route registration
+storage/framework/                 sessions, cache, logs
+laravelcpp.cpp                     single binary: installer + artisan + http dispatcher
+build.ps1 / serve.ps1
+```
+
+## Laravel mapping
+
+| Laravel | LaravelCpp |
+|---|---|
+| `php artisan serve` | `laravelcpp artisan serve` |
+| `laravel new` | `laravelcpp new` |
+| `.env` + `config/*.php` | `.env` + `config/app.cpp` |
+| `public/index.php` | `public/http_cli.cpp` |
+| `bootstrap/app.php` | `bootstrap/app.cpp` |
+| `app/Http/Kernel.php` | `app/Http/Kernel.h` |
+| `routes/web.php` / `api.php` | `routes/web.cpp` / `api.cpp` |
+| `php artisan migrate` | `laravelcpp artisan migrate` |
+| `php artisan make:*` | `laravelcpp artisan make:controller` / `model` / `middleware` |
+| `resources/views/*.blade.php` | `resources/views/*.html` (same directives) |
+| Eloquent / SQLite/MySQL | Model + query builder over JSON driver |
+
+## Views
+
+The Blade-style engine supports `{{ }}`, `{!! !!}`, `@if/@elseif/@else/@endif`,
+`@unless`, `@foreach`, `@forelse/@empty`, `@include`, `@extends`, `@section`, `@yield`,
+`@csrf`, `@method`, `@json`, plus helpers `config()`, `old()`, `csrf_token()`, `route()`,
+`url()`, `request_path()`, `auth_check()`, `count()`, `strtoupper()`, `substr()`, `implode()`.
+
+## Routes
+
+```
+GET     /                     welcome
+GET     /about                framework map
+GET     /login                login form
+POST    /login                login attempt
+POST    /logout               logout
+GET     /dashboard            auth-protected dashboard
+GET     /users                users index
+GET     /users/create         create form
+POST    /users                store (validated)
+GET     /users/{user}         show
+GET     /users/{user}/edit    edit
+PUT     /users/{user}         update
+DELETE  /users/{user}         destroy
+GET     /api/health           JSON health
+GET     /api/users            JSON list
+POST    /api/users            JSON store
+GET     /api/users/{user}     JSON show (bearer)
+PUT     /api/users/{user}     JSON update (bearer)
+DELETE  /api/users/{user}     JSON destroy (bearer)
+```
+
+## Seeded accounts
+
+| Email | Password | Bearer token |
+|---|---|---|
+| budi@example.com | secret123 | token-budi |
+| siti@example.com | secret456 | token-siti |
+
+API example:
+
+```powershell
+Invoke-RestMethod http://localhost:8000/api/users
+Invoke-RestMethod http://localhost:8000/api/users/1 -Headers @{ Authorization = "Bearer token-budi" }
+```
+
+## Manual build
+
+```powershell
+g++ -std=c++17 -I. -Iframework -o laravelcpp.build laravelcpp.cpp public/http_cli.cpp bootstrap/app.cpp bootstrap/providers.cpp bootstrap/helpers.cpp config/app.cpp routes/web.cpp routes/api.cpp -lws2_32
+Copy-Item laravelcpp.build laravelcpp
+```
+
+Or CMake: `cmake -B build -S . && cmake --build build --config Release`.
+
+## Reset
+
+```powershell
+laravelcpp artisan migrate:fresh --seed
+```
