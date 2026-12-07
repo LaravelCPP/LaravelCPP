@@ -1,0 +1,8 @@
+{
+  "name": "illuminate/database",
+  "description": "Database connection, Eloquent models and migrations",
+  "version": "1.0.0",
+  "require": {
+    "illuminate/support": "*"
+  }
+}

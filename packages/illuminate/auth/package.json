@@ -1,0 +1,11 @@
+{
+  "name": "illuminate/auth",
+  "description": "Authentication manager",
+  "version": "1.0.0",
+  "require": {
+    "illuminate/database": "*",
+    "illuminate/http": "*",
+    "illuminate/session": "*",
+    "illuminate/support": "*"
+  }
+}

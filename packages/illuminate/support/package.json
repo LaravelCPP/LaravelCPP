@@ -1,0 +1,6 @@
+{
+  "name": "illuminate/support",
+  "description": "Collections, strings, values and helpers",
+  "version": "1.0.0",
+  "require": {}
+}

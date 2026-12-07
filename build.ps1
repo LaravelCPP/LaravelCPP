@@ -1,7 +1,20 @@
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
-$includeArgs = @("-I.", "-Iframework")
+if (-not (Test-Path -LiteralPath "vendor/packages.cmake") -or
+    (Get-Item -LiteralPath "laravelcpp.json").LastWriteTime -gt (Get-Item -LiteralPath "vendor/packages.cmake").LastWriteTime) {
+    & pwsh -NoProfile -File (Join-Path $PSScriptRoot "tools/vendor.ps1")
+    if ($LASTEXITCODE -ne 0) { throw "Package resolution failed." }
+}
+
+$includeArgs = @("-I.")
+Get-ChildItem -LiteralPath "vendor" -Directory | ForEach-Object {
+    $packageRoot = $_.FullName
+    Get-ChildItem -LiteralPath $packageRoot -Directory | ForEach-Object {
+        $includeArgs += "-I" + [System.IO.Path]::GetRelativePath($PSScriptRoot, $_.FullName)
+    }
+}
+
 $sources = @(
     "bootstrap/app.cpp",
     "bootstrap/providers.cpp",
@@ -35,4 +48,4 @@ if ($isWindowsHost) {
 Remove-Item -LiteralPath $staging -Force
 
 Write-Host "Build complete." -ForegroundColor Green
-Write-Host "From this project directory, run: laravelcpp artisan serve   (or .\\laravelcpp artisan serve)" -ForegroundColor Green
+Write-Host "From this project directory, run: laravelcpp artisan serve   (or .\laravelcpp artisan serve)" -ForegroundColor Green

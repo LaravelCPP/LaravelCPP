@@ -1,0 +1,8 @@
+{
+  "name": "illuminate/view",
+  "description": "Blade-compatible view compiler and factory",
+  "version": "1.0.0",
+  "require": {
+    "illuminate/support": "*"
+  }
+}

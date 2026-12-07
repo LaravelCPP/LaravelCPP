@@ -1,0 +1,8 @@
+{
+  "name": "illuminate/http",
+  "description": "HTTP request, response and exceptions",
+  "version": "1.0.0",
+  "require": {
+    "illuminate/support": "*"
+  }
+}

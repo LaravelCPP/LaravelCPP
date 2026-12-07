@@ -1,0 +1,10 @@
+{
+  "name": "illuminate/validation",
+  "description": "Request validation",
+  "version": "1.0.0",
+  "require": {
+    "illuminate/database": "*",
+    "illuminate/http": "*",
+    "illuminate/support": "*"
+  }
+}

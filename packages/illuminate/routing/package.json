@@ -1,0 +1,12 @@
+{
+  "name": "illuminate/routing",
+  "description": "Router and route dispatching",
+  "version": "1.0.0",
+  "require": {
+    "illuminate/container": "*",
+    "illuminate/contracts": "*",
+    "illuminate/http": "*",
+    "illuminate/pipeline": "*",
+    "illuminate/support": "*"
+  }
+}

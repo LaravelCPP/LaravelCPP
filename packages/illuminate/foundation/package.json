@@ -1,0 +1,13 @@
+{
+  "name": "illuminate/foundation",
+  "description": "Application kernel and service provider bootstrapping",
+  "version": "1.0.0",
+  "require": {
+    "illuminate/config": "*",
+    "illuminate/container": "*",
+    "illuminate/contracts": "*",
+    "illuminate/http": "*",
+    "illuminate/routing": "*",
+    "illuminate/support": "*"
+  }
+}

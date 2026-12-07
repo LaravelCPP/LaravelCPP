@@ -20,7 +20,7 @@ const char* Version = "1.0.0";
 bool skipPath(const fs::path& relative) {
     if (relative.empty()) return false;
     const std::string text = relative.generic_string();
-    static const std::vector<std::string> skipDirectories = {".git", "build", ".kilo"};
+    static const std::vector<std::string> skipDirectories = {".git", "build", ".kilo", "vendor"};
     for (const auto& directory : skipDirectories) {
         if (text == directory || text.rfind(directory + "/", 0) == 0) return true;
     }
@@ -80,7 +80,7 @@ void writeEnvironment(const fs::path& directory, const std::string& name) {
 }
 
 bool isSkeleton(const fs::path& directory) {
-    return !directory.empty() && fs::exists(directory / "framework") && fs::exists(directory / "app") &&
+    return !directory.empty() && fs::exists(directory / "packages") && fs::exists(directory / "app") &&
            fs::exists(directory / "public");
 }
 
