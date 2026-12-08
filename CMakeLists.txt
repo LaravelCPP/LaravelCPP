@@ -42,6 +42,7 @@ add_executable(laravelcpp
     config/app.cpp
     routes/web.cpp
     routes/api.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/cache/Illuminate/Cache/Cache.cpp
 )
 
 target_include_directories(laravelcpp PRIVATE ${FRAMEWORK_INCLUDES})
