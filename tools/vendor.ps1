@@ -3,8 +3,15 @@ param([switch]$Force)
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath (Join-Path $PSScriptRoot "..")
 
+# Cross-platform cache root: LOCALAPPDATA on Windows, XDG_CACHE_HOME or ~/.cache elsewhere.
+function Get-CacheBase {
+    if ($env:LOCALAPPDATA) { return $env:LOCALAPPDATA }
+    if ($env:XDG_CACHE_HOME) { return $env:XDG_CACHE_HOME }
+    return Join-Path $HOME ".cache"
+}
+
 if ($Force) {
-    $cacheRoot = Join-Path $env:LOCALAPPDATA "laravelcpp/registry"
+    $cacheRoot = Join-Path (Get-CacheBase) "laravelcpp/registry"
     if (Test-Path -LiteralPath $cacheRoot) { Remove-Item -LiteralPath $cacheRoot -Recurse -Force }
 }
 
@@ -24,7 +31,7 @@ function Resolve-Token([string]$configured) {
 }
 
 function Get-CacheRoot {
-    $cacheRoot = Join-Path $env:LOCALAPPDATA "laravelcpp/registry"
+    $cacheRoot = Join-Path (Get-CacheBase) "laravelcpp/registry"
     New-Item -ItemType Directory -Path $cacheRoot -Force | Out-Null
     return $cacheRoot
 }

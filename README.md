@@ -107,17 +107,54 @@ and the app.
 
 ## Requirements
 
-- Windows with PowerShell 7 (or any OS with a C++17 compiler)
-- `g++` (MinGW UCRT64 / MSYS2) or CMake 3.16+
-- No PHP, Composer, Node or Docker
+Cross-platform: Windows, Linux, macOS.
+
+- **C++17 compiler**: g++ 9+ or clang++ 10+ or MSVC 2019+
+- **CMake** 3.16+
+- **PowerShell 7** (`pwsh`) — for Composer-style package resolution (cross-platform)
+- **vcpkg** — native dependency manager (Argon2id password hashing)
+
+### Install vcpkg (one-time, cross-platform)
+
+```bash
+# Windows
+git clone https://github.com/microsoft/vcpkg.git C:\vcpkg
+C:\vcpkg\bootstrap-vcpkg.bat
+set VCPKG_ROOT=C:\vcpkg
+
+# Linux / macOS
+git clone https://github.com/microsoft/vcpkg.git ~/vcpkg
+~/vcpkg/bootstrap-vcpkg.sh
+export VCPKG_ROOT=~/vcpkg
+```
+
+Native deps (Argon2id) are declared in `vcpkg.json` and resolved automatically by CMake manifest mode.
+
+> **Apple Silicon (arm64) note:** the vcpkg `argon2` port declares `supports: x86 | x64`. On M1/M2/M3 either (a) build with the `x64-osx` triplet via Rosetta, or (b) let the build fall back to compiling the argon2 reference implementation in-tree automatically (no action needed — CMake detects the missing vcpkg port and builds argon2 from source).
+
+### Build per platform
+
+```bash
+# Windows (PowerShell)
+.\build.ps1
+.\serve.ps1
+
+# Linux / macOS (bash)
+chmod +x build.sh serve.sh
+./build.sh
+./serve.sh
+```
+
+No PHP, Composer, Node or Docker required.
 
 ## Everyday workflow
 
 | Step | Command (from the project folder) |
 |---|---|
-| Start dev server | `laravelcpp artisan serve` / `.\laravelcpp artisan serve` |
+| Start dev server | `laravelcpp artisan serve` (Windows: `.\laravelcpp`, Unix: `./laravelcpp`) |
 | Custom port | `laravelcpp artisan serve --host=0.0.0.0 --port=8080` |
-| Rebuild after C++ changes | `.\build.ps1` then restart the server |
+| Rebuild after C++ changes | Windows: `.\build.ps1` · Linux/macOS: `./build.sh` |
+| Build + serve in one | Windows: `.\serve.ps1` · Linux/macOS: `./serve.sh` |
 | View/CSS change only | refresh the browser (no rebuild) |
 | Create controller | `laravelcpp artisan make:controller ReportController` |
 | Create model | `laravelcpp artisan make:model Invoice` |

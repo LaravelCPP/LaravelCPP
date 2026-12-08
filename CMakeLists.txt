@@ -12,9 +12,14 @@ if(DEFINED ENV{VCPKG_ROOT} AND NOT DEFINED CMAKE_TOOLCHAIN_FILE)
 endif()
 
 # Resolve packages declared in laravelcpp.json into vendor/ (Composer-style).
-if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/vendor/packages.cmake AND WIN32)
+# Runs on all platforms via pwsh (PowerShell 7, cross-platform).
+if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/vendor/packages.cmake)
+    find_program(PWSH_EXECUTABLE pwsh)
+    if(NOT PWSH_EXECUTABLE)
+        message(FATAL_ERROR "pwsh (PowerShell 7) not found. Install it to resolve packages, or run tools/vendor.ps1 manually.")
+    endif()
     execute_process(
-        COMMAND pwsh -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tools/vendor.ps1
+        COMMAND ${PWSH_EXECUTABLE} -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tools/vendor.ps1
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
         RESULT_VARIABLE VENDOR_RESULT)
     if(NOT VENDOR_RESULT EQUAL 0)
@@ -42,8 +47,35 @@ add_executable(laravelcpp
 target_include_directories(laravelcpp PRIVATE ${FRAMEWORK_INCLUDES})
 
 # OWASP hardening: Argon2id password hashing (illuminate/hashing).
-find_package(unofficial-argon2 CONFIG REQUIRED)
-target_link_libraries(laravelcpp PRIVATE unofficial::argon2::libargon2)
+# Primary: vcpkg argon2 (x64/x86). Fallback on arm64 (Apple Silicon) where vcpkg
+# argon2 port is unavailable: fetch reference impl source and build in-tree.
+find_package(unofficial-argon2 CONFIG QUIET)
+if(unofficial-argon2_FOUND)
+    target_link_libraries(laravelcpp PRIVATE unofficial::argon2::libargon2)
+else()
+    message(STATUS "unofficial-argon2 not found via vcpkg; building argon2 reference in-tree (arm64 fallback).")
+    include(ExternalProject)
+    set(ARGON2_SRC_DIR "${CMAKE_BINARY_DIR}/argon2-src")
+    set(ARGON2_BIN_DIR "${CMAKE_BINARY_DIR}/argon2-build")
+    ExternalProject_Add(argon2_ext
+        GIT_REPOSITORY https://github.com/P-H-C/phc-winner-argon2.git
+        GIT_TAG 20190702
+        SOURCE_DIR ${ARGON2_SRC_DIR}
+        BINARY_DIR ${ARGON2_BIN_DIR}
+        BUILD_IN_SOURCE 0
+        CONFIGURE_COMMAND ""
+        BUILD_COMMAND make -j4
+        INSTALL_COMMAND make install PREFIX=${ARGON2_BIN_DIR}/install
+        BUILD_BYPRODUCTS ${ARGON2_BIN_DIR}/install/lib/libargon2.a
+    )
+    add_library(argon2_inproc STATIC IMPORTED)
+    set_property(TARGET argon2_inproc PROPERTY IMPORTED_LOCATION ${ARGON2_BIN_DIR}/install/lib/libargon2.a)
+    target_include_directories(laravelcpp PRIVATE ${ARGON2_BIN_DIR}/install/include)
+    target_link_libraries(laravelcpp PRIVATE argon2_inproc)
+    add_dependencies(laravelcpp argon2_ext)
+    find_package(Threads REQUIRED)
+    target_link_libraries(laravelcpp PRIVATE Threads::Threads)
+endif()
 
 if(WIN32)
     target_link_libraries(laravelcpp PRIVATE ws2_32)
