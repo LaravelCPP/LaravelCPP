@@ -2,6 +2,8 @@
 #include <memory>
 
 #include "Illuminate/Auth/AuthManager.h"
+#include "Illuminate/Cache/Cache.h"
+#include "Illuminate/Cache/Repository.h"
 #include "Illuminate/Contracts/Http/Middleware.h"
 #include "Illuminate/Database/Connection.h"
 #include "Illuminate/Database/Migrations/Migrator.h"
@@ -61,6 +63,10 @@ public:
             return std::make_shared<Illuminate::Auth::AuthManager>(
                 *container.make<Illuminate::Database::Manager>());
         });
+
+        // Cache: FileStore by default (persists across restarts). ArrayStore for tests.
+        Illuminate::Cache::setStore(std::make_shared<Illuminate::Cache::FileStore>(
+            app_.basePath("storage/framework/cache/data")));
 
         container.singleton<App::Services::GreetingService>([](Illuminate::Container&) {
             return std::make_shared<App::Services::GreetingService>();

@@ -52,7 +52,7 @@ public:
              }},
             {"api",
              {
-                 Illuminate::Support::classString<Middleware::ThrottleRequests>() + ":60,1",
+                 Illuminate::Support::classString<Middleware::ThrottleRequests>() + ":60,60",
                  Illuminate::Support::classString<Middleware::SubstituteBindings>(),
              }},
         };

@@ -17,6 +17,8 @@
     "illuminate/view": "*",
     "illuminate/validation": "*",
     "illuminate/auth": "*",
+    "illuminate/hashing": "*",
+    "illuminate/cache": "*",
     "illuminate/server": "*"
   },
   "autoload": {
