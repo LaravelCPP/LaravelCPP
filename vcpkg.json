@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/config/vcpkg-schema.json",
+  "name": "laravelcpp",
+  "version": "0.2.0",
+  "description": "Laravel-style framework rewritten in C++17 (OWASP-hardened auth)",
+  "homepage": "https://github.com/LaravelCPP/LaravelCPP",
+  "license": "GPL-3.0-only",
+  "dependencies": [
+    "argon2"
+  ],
+  "builtin-baseline": "13e97b5495758e7e98b080b21bfd6a549c76a8e3"
+}

@@ -2,6 +2,7 @@
 #include <string>
 
 #include "app/Models/User.h"
+#include "Illuminate/Hashing/Hash.h"
 #include "Illuminate/Support/Str.h"
 #include "Illuminate/Support/Value.h"
 
@@ -24,7 +25,8 @@ private:
         Illuminate::Support::Value user = Illuminate::Support::Value::object();
         user["name"] = name;
         user["email"] = email;
-        user["password"] = password;
+        // OWASP: store hashed password, never plaintext.
+        user["password"] = Illuminate::Hashing::make(password);
         user["api_token"] = token;
         user["created_at"] = Illuminate::Support::Str::random(8);
         return user;

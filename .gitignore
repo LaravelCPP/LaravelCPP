@@ -19,3 +19,6 @@ storage/framework/database.json
 storage/framework/sessions/*.json
 storage/framework/cache/throttle/
 storage/logs/*.log
+
+# Local package overrides (mirror of laravelcpp-packages registry)
+packages/
