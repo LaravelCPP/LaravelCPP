@@ -10,6 +10,11 @@
 
 namespace Bootstrap {
 
+// Composition root: THE only place that creates the Application and sets the
+// process-global instance (Application::setInstance). Everything downstream is
+// wired by constructor injection through the container (AppServiceProvider);
+// the global instance is only read by the sanctioned helper/facade layer
+// (bootstrap/helpers.cpp, View Expression config(), Console Kernel basePath).
 Illuminate::Application& bootstrap() {
     static std::unique_ptr<Illuminate::Application> application;
 

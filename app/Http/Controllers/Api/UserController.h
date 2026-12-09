@@ -25,6 +25,13 @@ using Illuminate::Support::Value;
 
 class UserController : public Controller {
 public:
+    // Dependencies via constructor injection (container binding in AppServiceProvider).
+    // The Illuminate::config()/base_path() free helpers used below are the
+    // sanctioned helper layer (Laravel-style); the service locator is not.
+    explicit UserController(Illuminate::Database::Manager& database,
+                            Illuminate::Auth::AuthManager& auth)
+        : database_(database), auth_(auth) {}
+
     Response index(Request& request) {
         const Value all = App::Models::User::all();
         Value payload = Value::object();
@@ -84,7 +91,7 @@ public:
         };
         if (email.empty() || password.empty()) return deny();
 
-        auto& database = *Illuminate::app().make<Illuminate::Database::Manager>();
+        auto& database = database_;
         Value user = database.query("users").where("email", email).first();
         if (user.isNull() || !Illuminate::Hashing::check(password, user["password"].toString())) {
             // OWASP V2.1.7: generic error — no user-enumeration via response body.
@@ -131,8 +138,8 @@ public:
 
     // GET /api/me — protected by auth:api (JwtGuard). Returns the resolved user.
     Response me(Request& request) {
-        auto auth = Illuminate::app().make<Illuminate::Auth::AuthManager>();
-        Value user = auth->guard("api")->user(request);
+        auto guard = auth_.guard("api");
+        Value user = guard ? guard->user(request) : Value();
         if (user.isNull()) {
             Value body = Value::object();
             body["message"] = "Unauthenticated.";
@@ -145,6 +152,9 @@ public:
 
 private:
     Response createdResponse(const Value& data) { return Response::json(data, 201); }
+
+    Illuminate::Database::Manager& database_;
+    Illuminate::Auth::AuthManager& auth_;
 
     static std::string readJwtPrivateKey() {
         const auto keys = Illuminate::config("auth.jwt.keys");

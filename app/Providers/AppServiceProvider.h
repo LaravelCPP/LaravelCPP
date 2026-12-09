@@ -76,6 +76,8 @@ public:
 
             // api guard — stateless JWT. Registered only when a key/JWKS is
             // configured; otherwise requests to auth:api simply 401.
+            // NOTE: singleton = guards built once per process; regenerate keys
+            // (artisan jwt:keys) then restart the server to pick them up.
             const auto auth = app_.config().get("auth");
             const std::string alg = auth["jwt"]["alg"].toString();
             Illuminate::Jwt::VerifyOptions opts;
@@ -118,17 +120,32 @@ public:
             return manager;
         });
 
+        // Controllers: constructor injection (Laravel-style container wiring —
+        // the service locator Illuminate::app() is NOT used by controllers).
+        container.bind<App::Http::Controllers::LoginController>([this](Illuminate::Container& container) {
+            return std::make_shared<App::Http::Controllers::LoginController>(
+                *container.make<Illuminate::Auth::AuthManager>());
+        });
+
+        container.bind<App::Http::Controllers::HomeController>([this](Illuminate::Container& container) {
+            return std::make_shared<App::Http::Controllers::HomeController>(
+                container.make<App::Services::GreetingService>(),
+                app_.router(),
+                *container.make<Illuminate::Auth::AuthManager>());
+        });
+
+        container.bind<App::Http::Controllers::Api::UserController>([this](Illuminate::Container& container) {
+            return std::make_shared<App::Http::Controllers::Api::UserController>(
+                *container.make<Illuminate::Database::Manager>(),
+                *container.make<Illuminate::Auth::AuthManager>());
+        });
+
         // Cache: FileStore by default (persists across restarts). ArrayStore for tests.
         Illuminate::Cache::setStore(std::make_shared<Illuminate::Cache::FileStore>(
             app_.basePath("storage/framework/cache/data")));
 
         container.singleton<App::Services::GreetingService>([](Illuminate::Container&) {
             return std::make_shared<App::Services::GreetingService>();
-        });
-
-        container.bind<App::Http::Controllers::HomeController>([this](Illuminate::Container& container) {
-            return std::make_shared<App::Http::Controllers::HomeController>(
-                container.make<App::Services::GreetingService>());
         });
 
         bindMiddleware<App::Http::Middleware::TrustProxies>(container);
@@ -140,12 +157,21 @@ public:
         bindMiddleware<App::Http::Middleware::EncryptCookies>(container);
         bindMiddleware<App::Http::Middleware::AddQueuedCookiesToResponse>(container);
         bindMiddleware<App::Http::Middleware::StartSession>(container);
-        bindMiddleware<App::Http::Middleware::ShareErrorsFromSession>(container);
+        // Dep-aware middleware: constructor injection (no service locator).
+        bindMiddleware<App::Http::Middleware::ShareErrorsFromSession>(container, [](Illuminate::Container& c) {
+            return std::make_shared<App::Http::Middleware::ShareErrorsFromSession>(*c.make<Illuminate::View::Factory>());
+        });
         bindMiddleware<App::Http::Middleware::VerifyCsrfToken>(container);
         bindMiddleware<App::Http::Middleware::SubstituteBindings>(container);
-        bindMiddleware<App::Http::Middleware::ThrottleRequests>(container);
-        bindMiddleware<App::Http::Middleware::Authenticate>(container);
-        bindMiddleware<App::Http::Middleware::RedirectIfAuthenticated>(container);
+        bindMiddleware<App::Http::Middleware::ThrottleRequests>(container, [](Illuminate::Container& c) {
+            return std::make_shared<App::Http::Middleware::ThrottleRequests>(*c.make<Illuminate::Auth::AuthManager>());
+        });
+        bindMiddleware<App::Http::Middleware::Authenticate>(container, [](Illuminate::Container& c) {
+            return std::make_shared<App::Http::Middleware::Authenticate>(*c.make<Illuminate::Auth::AuthManager>());
+        });
+        bindMiddleware<App::Http::Middleware::RedirectIfAuthenticated>(container, [](Illuminate::Container& c) {
+            return std::make_shared<App::Http::Middleware::RedirectIfAuthenticated>(*c.make<Illuminate::Auth::AuthManager>());
+        });
     }
 
     void boot() override {
@@ -163,6 +189,16 @@ private:
         container.singleton(Illuminate::Support::classString<T>(), [](Illuminate::Container&) -> std::any {
             return std::shared_ptr<Illuminate::Contracts::Http::Middleware>(std::make_shared<T>());
         });
+    }
+
+    // Dep-aware variant: `make` receives the Container and constructs T with its
+    // dependencies (constructor injection instead of the service locator).
+    template <class T, class Make>
+    static void bindMiddleware(Illuminate::Container& container, Make make) {
+        container.singleton(Illuminate::Support::classString<T>(),
+            [make = std::move(make)](Illuminate::Container& c) -> std::any {
+                return std::shared_ptr<Illuminate::Contracts::Http::Middleware>(make(c));
+            });
     }
 
     // Resolve a JWT PEM key: prefer an env-provided string, else read the file

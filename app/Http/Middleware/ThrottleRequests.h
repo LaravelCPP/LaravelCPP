@@ -6,16 +6,19 @@
 
 #include "Illuminate/Cache/Cache.h"
 #include "Illuminate/Cache/RateLimiter.h"
+#include "Illuminate/Auth/AuthManager.h"
 #include "Illuminate/Contracts/Http/Middleware.h"
 #include "Illuminate/Http/Request.h"
 #include "Illuminate/Http/Response.h"
 #include "Illuminate/Support/Value.h"
-#include "Illuminate/Support/helpers.h"
 
 namespace App::Http::Middleware {
 
+// Dependencies via constructor injection (container binding in AppServiceProvider).
 class ThrottleRequests : public Illuminate::Contracts::Http::Middleware {
 public:
+    explicit ThrottleRequests(Illuminate::Auth::AuthManager& auth) : auth_(auth) {}
+
     Illuminate::Http::Response handle(Illuminate::Http::Request& request, Illuminate::Contracts::Http::Next next,
                                        const std::vector<std::string>& params = {}) override {
         int maxAttempts = params.size() > 0 ? std::atoi(params[0].c_str()) : 60;
@@ -25,9 +28,8 @@ public:
 
         // Key by IP + path. Authenticated user id takes priority (per-user throttle).
         std::string throttleKey = request.ip() + "|" + request.path();
-        auto auth = Illuminate::app().make<Illuminate::Auth::AuthManager>();
-        if (auth && auth->check(request)) {
-            Illuminate::Support::Value user = auth->user(request);
+        if (auth_.check(request)) {
+            Illuminate::Support::Value user = auth_.user(request);
             if (!user.isNull() && user.has("id"))
                 throttleKey = "user:" + user["id"].toString() + "|" + request.path();
         }
@@ -47,6 +49,9 @@ public:
         response.headers["X-RateLimit-Remaining"] = std::to_string(remaining);
         return response;
     }
+
+private:
+    Illuminate::Auth::AuthManager& auth_;
 };
 
 }  // namespace App::Http::Middleware

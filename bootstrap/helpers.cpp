@@ -8,6 +8,12 @@
 
 namespace Illuminate {
 
+// Sanctioned helper layer (Laravel-style free helpers: app(), env(), config(),
+// view(), route(), url(), db(), ...). These read the composition-root instance
+// (set once in bootstrap/app.cpp) — the same pattern as Laravel's own
+// Container::getInstance() + helpers.php. Application code should prefer
+// constructor injection; these helpers exist for templates, the view engine
+// and thin call sites that cannot carry an Application&.
 Support::Value env(const std::string& key, const Support::Value& fallback) {
     return Application::getInstance().env(key, fallback);
 }
