@@ -11,7 +11,10 @@ $project = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $project
 
 $onWindows = $IsWindows -or ($env:OS -eq "Windows_NT")
-$binary = if ($onWindows) { ".\bin\laravelcpp.exe" } else { "./bin/laravelcpp" }
+$binary = if ($onWindows) { ".\laravelcpp.exe" } else { "./laravelcpp" }
+
+# Runtime libs live in bin\ — put them on PATH so the root exe finds them.
+$env:PATH = (Join-Path $project "bin") + [System.IO.Path]::PathSeparator + $env:PATH
 
 if (-not $SkipBuild) {
     & "$PSScriptRoot/build.ps1"

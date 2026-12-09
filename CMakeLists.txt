@@ -93,10 +93,11 @@ else()
     message(STATUS "libcurl not found via vcpkg; remote JWKS fetch disabled (local-key JWT still works).")
 endif()
 
-# Runtime libs live next to the binary in bin/ (Windows finds DLLs in the exe
-# dir automatically; on Unix the loader needs $ORIGIN in the RPATH).
+# Runtime libs live in bin/ next to the root project runner (Windows finds
+# DLLs via the PATH set by the root shims; on Unix the loader follows the
+# binary's RPATH).
 if(NOT WIN32)
-    set_target_properties(laravelcpp PROPERTIES BUILD_RPATH "\$ORIGIN")
+    set_target_properties(laravelcpp PROPERTIES BUILD_RPATH "\$ORIGIN/bin")
 endif()
 
 if(WIN32)

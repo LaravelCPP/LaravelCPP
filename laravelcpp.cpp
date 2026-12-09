@@ -97,9 +97,9 @@ fs::path skeletonDirectory(const fs::path& executable) {
 
 void printUsage() {
     std::cout << "\n  LaravelCpp v" << Version << "\n\n";
-    std::cout << "  Run from the project directory with the bundled binary:\n";
+    std::cout << "  Run from the project directory with the bundled runner:\n";
     std::cout << "    artisan serve                     (cmd / windows terminal, after build)\n";
-    std::cout << "    .\\bin\\laravelcpp.exe artisan     (PowerShell / explicit)\n\n";
+    std::cout << "    .\\laravelcpp.exe artisan         (PowerShell, needs bin\\ on PATH)\n\n";
     std::cout << "  Usage:\n";
     std::cout << "    laravelcpp new <name>                  Create a new application\n";
     std::cout << "    laravelcpp artisan <command> [options]  Run an Artisan command\n";

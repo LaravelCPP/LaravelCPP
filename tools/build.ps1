@@ -66,20 +66,23 @@ $candidates = @(
 $built = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $built) { throw "Build artefact not found in $buildDir." }
 
-# Copy artefact + ALL runtime libraries into bin/.
+# Copy the binary to the project ROOT (it is the project runner, like `php`),
+# and ALL runtime libraries into bin/.
 # CMake/vcpkg already placed every needed DLL next to the artefact, so this
 # stays correct as dependencies change — no per-DLL list to maintain.
+# Windows loader searches the exe's own dir then PATH, so the root .cmd shims
+# prepend bin\ to PATH; on Unix the binary carries RPATH $ORIGIN/bin.
 $artifactDir = Split-Path -Parent $built
 New-Item -ItemType Directory -Path $binDir -Force | Out-Null
-Copy-Item -LiteralPath $built -Destination (Join-Path $binDir $binary) -Force
+Copy-Item -LiteralPath $built -Destination (Join-Path $project $binary) -Force
 if ($onWindows) {
     Get-ChildItem -LiteralPath $artifactDir -Filter *.dll -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notlike "*selftest*" } |
         Copy-Item -Destination $binDir -Force
 } else {
     # Unix: vcpkg dynamic libs land in vcpkg_installed/<triplet>/lib (and bin).
-    # The binary is built with RPATH $ORIGIN, so ./bin/laravelcpp finds them
-    # sitting beside it without LD_LIBRARY_PATH.
+    # The binary is built with RPATH $ORIGIN/bin, so ./laravelcpp finds them in
+    # bin/ without LD_LIBRARY_PATH.
     foreach ($libDir in @("lib", "bin")) {
         Get-ChildItem -LiteralPath (Join-Path $buildDir "vcpkg_installed") -Directory -ErrorAction SilentlyContinue | ForEach-Object {
             $dir = Join-Path $_.FullName $libDir
@@ -91,12 +94,15 @@ if ($onWindows) {
 }
 
 # Windows command shims at the project root (one-word UX: `artisan serve`).
+# Both prepend bin\ to PATH so the root exe finds its runtime libraries.
+# NOTE: typing bare `laravelcpp` in cmd resolves to the .exe directly (bypassing
+# the shim) — use `artisan ...` or type the shim's full name instead.
 if ($onWindows) {
-    $shim = "@echo off`r`n`"%~dp0bin\laravelcpp.exe`" %*`r`n"
+    $shim = "@echo off`r`nset `"PATH=%~dp0bin;%PATH%`"`r`n`"%~dp0laravelcpp.exe`" %*`r`n"
     Set-Content -LiteralPath (Join-Path $project "laravelcpp.cmd") -Value $shim -NoNewline
-    $artisanShim = "@echo off`r`n`"%~dp0bin\laravelcpp.exe`" artisan %*`r`n"
+    $artisanShim = "@echo off`r`nset `"PATH=%~dp0bin;%PATH%`"`r`n`"%~dp0laravelcpp.exe`" artisan %*`r`n"
     Set-Content -LiteralPath (Join-Path $project "artisan.cmd") -Value $artisanShim -NoNewline
 }
 
 Write-Host "Build complete." -ForegroundColor Green
-Write-Host "From the project directory, run: artisan serve   (cmd) / .\bin\laravelcpp.exe artisan serve   (pwsh)"
+Write-Host "From the project directory, run: artisan serve   (cmd) / pwsh tools\serve.ps1"
