@@ -86,3 +86,4 @@ target_link_libraries(laravelcpp PRIVATE OpenSSL::Crypto)
 if(WIN32)
     target_link_libraries(laravelcpp PRIVATE ws2_32)
 endif()
+
