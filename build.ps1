@@ -1,23 +1,42 @@
+# Cross-platform build (Windows/Linux/macOS) — single source of truth.
+# The .sh scripts are 2-line shims that exec this file via pwsh; pwsh is already
+# a hard dependency (CMake vendor resolution step), so no new requirement.
+# Requires: cmake, a C++17 compiler, vcpkg (auto-detected), pwsh 7.
+param(
+    # Skip vendor resolution even if the manifest changed (use vendor/ as-is).
+    [switch]$SkipVendor
+)
+
 $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath $PSScriptRoot
 
+$onWindows = $onWindows -or ($env:OS -eq "Windows_NT")
+$binary = if ($onWindows) { "laravelcpp.exe" } else { "laravelcpp" }
+
 # Resolve Composer-style packages into vendor/ when manifest changed.
-if (-not (Test-Path -LiteralPath "vendor/packages.cmake") -or
-    (Get-Item -LiteralPath "laravelcpp.json").LastWriteTime -gt (Get-Item -LiteralPath "vendor/packages.cmake").LastWriteTime) {
+if (-not $SkipVendor -and (
+    -not (Test-Path -LiteralPath "vendor/packages.cmake") -or
+    (Get-Item -LiteralPath "laravelcpp.json").LastWriteTime -gt (Get-Item -LiteralPath "vendor/packages.cmake").LastWriteTime)) {
     & pwsh -NoProfile -File (Join-Path $PSScriptRoot "tools/vendor.ps1")
     if ($LASTEXITCODE -ne 0) { throw "Package resolution failed." }
 }
 
-# Locate vcpkg: VCPKG_ROOT env, or C:\vcpkg default, or skip (no native deps).
-$toolchain = ""
-if ($env:VCPKG_ROOT -and (Test-Path "$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake")) {
-    $toolchain = "$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
-} elseif (Test-Path "C:\vcpkg\scripts\buildsystems\vcpkg.cmake") {
-    $toolchain = "C:\vcpkg\scripts\buildsystems\vcpkg.cmake"
+# Locate vcpkg toolchain: VCPKG_ROOT env, or conventional install locations.
+function Find-Toolchain {
+    $root = if ($env:VCPKG_ROOT) { $env:VCPKG_ROOT }
+            elseif ($onWindows -and (Test-Path "C:\vcpkg")) { "C:\vcpkg" }
+            elseif (Test-Path (Join-Path $HOME "vcpkg")) { Join-Path $HOME "vcpkg" }
+            elseif (Test-Path "/opt/vcpkg") { "/opt/vcpkg" }
+    if ($root) {
+        $toolchain = Join-Path $root "scripts/buildsystems/vcpkg.cmake"
+        if (Test-Path -LiteralPath $toolchain) { return $toolchain }
+    }
+    return ""
 }
 
+$toolchain = Find-Toolchain
 if (-not $toolchain) {
-    Write-Warning "VCPKG_ROOT not set and C:\vcpkg not found. Native deps (argon2) may fail to link."
+    Write-Warning "VCPKG_ROOT not set and no vcpkg in conventional locations. Native deps (argon2, openssl, curl) may fail to link."
 }
 
 $buildDir = Join-Path $PSScriptRoot "build"
@@ -32,29 +51,46 @@ Write-Host "Building laravelcpp ..." -ForegroundColor Cyan
 cmake --build $buildDir --config Release
 if ($LASTEXITCODE -ne 0) { throw "Build failed." }
 
-# Copy artefact to project root. Multi-config generators (MSVC) put output in
-# build/<config>/; single-config in build/.
+# Locate the built artefact (multi-config generators use Release/, single-config don't).
 $candidates = @(
-    (Join-Path $buildDir "Release/laravelcpp.exe"),
-    (Join-Path $buildDir "laravelcpp.exe"),
     (Join-Path $buildDir "Release/laravelcpp"),
-    (Join-Path $buildDir "laravelcpp")
+    (Join-Path $buildDir "Release/laravelcpp.exe"),
+    (Join-Path $buildDir "laravelcpp"),
+    (Join-Path $buildDir "laravelcpp.exe")
 )
 $built = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $built) { throw "Build artefact not found in $buildDir." }
-Copy-Item -LiteralPath $built -Destination (Join-Path $PSScriptRoot "laravelcpp") -Force
-if ($env:OS -eq "Windows_NT") {
-    Copy-Item -LiteralPath $built -Destination (Join-Path $PSScriptRoot "laravelcpp.exe") -Force
+
+# Copy artefact + ALL runtime libraries sitting beside it in the build dir.
+# CMake/vcpkg already placed every needed DLL next to the artefact, so this
+# stays correct as dependencies change — no per-DLL list to maintain.
+$artifactDir = Split-Path -Parent $built
+Copy-Item -LiteralPath $built -Destination (Join-Path $PSScriptRoot $binary) -Force
+if ($onWindows) {
+    # Windows convention: also keep the extensionless copy for uniform docs.
+    Copy-Item -LiteralPath $built -Destination (Join-Path $PSScriptRoot "laravelcpp") -Force
+    Get-ChildItem -LiteralPath $artifactDir -Filter *.dll -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -notlike "*selftest*" } |
+        Copy-Item -Destination $PSScriptRoot -Force
+} else {
+    # Unix: vcpkg dynamic libs land in vcpkg_installed/<triplet>/lib (and bin).
+    foreach ($libDir in @("lib", "bin")) {
+        Get-ChildItem -LiteralPath (Join-Path $buildDir "vcpkg_installed") -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            $dir = Join-Path $_.FullName $libDir
+            Get-ChildItem -LiteralPath $dir -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match '\.(so|dylib)(\.|$)' } |
+                Copy-Item -Destination $PSScriptRoot -Force
+        }
+    }
+}
+
+# Windows command shims.
+if ($onWindows) {
     $shim = "@echo off`r`n`"%~dp0laravelcpp.exe`" %*`r`n"
     Set-Content -LiteralPath (Join-Path $PSScriptRoot "laravelcpp.cmd") -Value $shim -NoNewline
     $artisanShim = "@echo off`r`n`"%~dp0laravelcpp.exe`" artisan %*`r`n"
     Set-Content -LiteralPath (Join-Path $PSScriptRoot "artisan.cmd") -Value $artisanShim -NoNewline
 }
-# Copy argon2.dll next to binary so runtime resolves it.
-$dllSrc = Join-Path $buildDir "vcpkg_installed/x64-windows/bin/argon2.dll"
-if (Test-Path -LiteralPath $dllSrc) {
-    Copy-Item -LiteralPath $dllSrc -Destination $PSScriptRoot -Force
-}
 
 Write-Host "Build complete." -ForegroundColor Green
-Write-Host "From this project directory, run: laravelcpp artisan serve   (or .\laravelcpp artisan serve)" -ForegroundColor Green
+Write-Host "From this project directory, run: ./$binary artisan serve   (or .\laravelcpp.cmd artisan serve)"

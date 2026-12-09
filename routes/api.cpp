@@ -25,6 +25,11 @@ void registerApiRoutes(Illuminate::Application& app, Illuminate::Routing::Router
         return app.make<App::Http::Controllers::Api::UserController>()->login(request);
     })->name("api.login");
 
+    // Refresh token rotation (reuse of a consumed refresh burns the family).
+    router.post("/refresh", [&app](Request& request) {
+        return app.make<App::Http::Controllers::Api::UserController>()->refresh(request);
+    })->name("api.refresh");
+
     // Authenticated endpoint: JwtGuard resolves the bearer token -> user.
     router.get("/me", [&app](Request& request) {
         return app.make<App::Http::Controllers::Api::UserController>()->me(request);

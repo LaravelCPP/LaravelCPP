@@ -10,6 +10,8 @@
 #include "Illuminate/Http/Exceptions/HttpException.h"
 #include "Illuminate/Http/Request.h"
 #include "Illuminate/Jwt/Jwt.h"
+#include "Illuminate/Jwt/RefreshToken.h"
+#include "Illuminate/Support/Str.h"
 #include "Illuminate/Support/Value.h"
 #include "Illuminate/Support/helpers.h"
 #include "app/Http/Requests/StoreUserRequest.h"
@@ -71,7 +73,7 @@ public:
         return noContent();
     }
 
-    // POST /api/login — validate credentials, mint an RS256 JWT.
+    // POST /api/login — validate credentials, mint an RS256 access + refresh pair.
     Response login(Request& request) {
         const std::string email = request.input("email").toString();
         const std::string password = request.input("password").toString();
@@ -89,30 +91,42 @@ public:
             return deny();
         }
 
-        const std::string privPem = readJwtPrivateKey();
-        if (privPem.empty()) {
-            Value body = Value::object();
-            body["message"] = "JWT keypair not configured (run: artisan jwt:keys).";
-            return Response::json(body, 500);
-        }
-
-        const auto jwtCfg = Illuminate::config("auth.jwt");
-        Illuminate::Jwt::Claims claims;
-        claims.alg = jwtCfg["alg"].toString();
-        claims.iss = jwtCfg["iss"].toString();
-        claims.aud = jwtCfg["aud"].toString();
-        claims.ttl = jwtCfg["ttl"].asInt();
-        claims.sub = user["id"].toString();  // opaque id reference, no sensitive data
-
-        Illuminate::Jwt::JwtBuilder builder(privPem);
-        const std::string token = builder.encode(claims);
+        Illuminate::Jwt::RefreshService service = makeRefreshService();
+        const std::string sid = Illuminate::Support::Str::random(16);  // fresh family per login
+        Illuminate::Jwt::TokenPair pair = service.issue(
+            user["id"].toString(), sid, refreshVerifyOptions());
 
         Value data = Value::object();
-        data["token"] = token;
+        data["token"] = pair.accessToken;
+        data["refresh_token"] = pair.refreshToken;
         data["token_type"] = "Bearer";
-        data["expires_in"] = claims.ttl;
+        data["expires_in"] = Illuminate::config("auth.jwt.ttl", 900).asInt();
         data["user"] = App::Models::User::present(user);
         return success(data);
+    }
+
+    // POST /api/refresh — rotate the refresh token family (OWASP: rotation +
+    // reuse detection; presenting a consumed refresh burns the whole family).
+    Response refresh(Request& request) {
+        const std::string refreshToken = request.input("refresh_token").toString();
+        Value body = Value::object();
+        if (refreshToken.empty()) {
+            body["message"] = "The refresh_token field is required.";
+            return Response::json(body, 422);
+        }
+        Illuminate::Jwt::RefreshService service = makeRefreshService();
+        try {
+            Illuminate::Jwt::TokenPair pair = service.rotate(refreshToken, refreshVerifyOptions());
+            Value data = Value::object();
+            data["token"] = pair.accessToken;
+            data["refresh_token"] = pair.refreshToken;
+            data["token_type"] = "Bearer";
+            data["expires_in"] = Illuminate::config("auth.jwt.ttl", 900).asInt();
+            return success(data);
+        } catch (const Illuminate::Jwt::JwtException& e) {
+            body["message"] = e.what();
+            return Response::json(body, 401);
+        }
     }
 
     // GET /api/me — protected by auth:api (JwtGuard). Returns the resolved user.
@@ -143,6 +157,41 @@ private:
         std::ostringstream ss;
         ss << stream.rdbuf();
         return ss.str();
+    }
+
+    static std::string readJwtPublicKey() {
+        const auto keys = Illuminate::config("auth.jwt.keys");
+        const std::string direct = keys["public"].toString();
+        if (!direct.empty()) return direct;
+        const std::string rel = keys["public_file"].toString();
+        if (rel.empty()) return "";
+        std::ifstream stream(Illuminate::base_path(rel), std::ios::binary);
+        if (!stream) return "";
+        std::ostringstream ss;
+        ss << stream.rdbuf();
+        return ss.str();
+    }
+
+    // Refresh tokens live up to refresh_ttl (7d), so their VerifyOptions must
+    // allow that lifetime — the access-token cap (900s) would reject them.
+    static Illuminate::Jwt::VerifyOptions refreshVerifyOptions() {
+        Illuminate::Jwt::VerifyOptions opts;
+        opts.issuer = Illuminate::config("auth.jwt.iss").toString();
+        opts.audience = Illuminate::config("auth.jwt.aud").toString();
+        opts.maxLifetime = Illuminate::config("auth.jwt.refresh_ttl", 604800).asInt();
+        return opts;
+    }
+
+    // shortcut: PEM re-read + key parse per request — fine for dev; hoist to a
+    //   container singleton if profiling shows it matters.
+    static Illuminate::Jwt::RefreshService makeRefreshService() {
+        static Illuminate::Jwt::CacheRefreshTokenStore store;  // stateless facade over Cache
+        const auto jwtCfg = Illuminate::config("auth.jwt");
+        return Illuminate::Jwt::RefreshService(
+            Illuminate::Jwt::JwtBuilder(readJwtPrivateKey()),
+            Illuminate::Jwt::JwtParser(readJwtPublicKey()),
+            store,
+            jwtCfg["refresh_ttl"].asInt());
     }
 };
 

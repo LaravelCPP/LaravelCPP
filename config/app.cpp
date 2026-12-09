@@ -66,6 +66,7 @@ Illuminate::Support::Value loadAuthConfig() {
     jwt["aud"] = Illuminate::env("JWT_AUD", "api");
     jwt["ttl"] = 900;
     jwt["max_lifetime"] = 900;
+    jwt["refresh_ttl"] = Illuminate::env("JWT_REFRESH_TTL", "604800").toString();  // 7 days
     jwt["clock_skew"] = 0;
     jwt["keys"] = keys;
     jwt["jwks"] = jwks;
