@@ -103,19 +103,30 @@ if(WIN32)
     target_link_libraries(laravelcpp PRIVATE ws2_32)
 endif()
 
-# Security self-tests (JWT crypto + validation rules) — regression proof for
-# the OWASP hardening. Opt-in only: cmake -B build -DLARAVELCPP_BUILD_TESTS=ON
-# Default OFF keeps the everyday build producing just the app binary.
-option(LARAVELCPP_BUILD_TESTS "Build security self-tests" OFF)
+# Engine security self-tests — shipped inside the vendor packages
+# (illuminate/jwt/tests, illuminate/validation/tests). The app only wires the
+# targets; the tests themselves belong to the engine, not this skeleton.
+# Opt-in: cmake -B build -DLARAVELCPP_BUILD_TESTS=ON. Default OFF keeps the
+# everyday build producing just the app binary.
+option(LARAVELCPP_BUILD_TESTS "Build engine security self-tests" OFF)
 if(LARAVELCPP_BUILD_TESTS)
-    add_executable(jwt_selftest
-        tools/jwt_selftest.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/cache/Illuminate/Cache/Cache.cpp)
-    target_include_directories(jwt_selftest PRIVATE ${FRAMEWORK_INCLUDES})
-    find_package(OpenSSL REQUIRED)
-    target_link_libraries(jwt_selftest PRIVATE OpenSSL::Crypto)
-
-    add_executable(validation_selftest tools/validation_selftest.cpp)
-    target_include_directories(validation_selftest PRIVATE ${FRAMEWORK_INCLUDES})
+    set(JWT_SELFTEST_SRC ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/jwt/tests/jwt_selftest.cpp)
+    set(VALIDATION_SELFTEST_SRC ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/validation/tests/validation_selftest.cpp)
+    if(EXISTS ${JWT_SELFTEST_SRC})
+        add_executable(jwt_selftest
+            ${JWT_SELFTEST_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/cache/Illuminate/Cache/Cache.cpp)
+        target_include_directories(jwt_selftest PRIVATE ${FRAMEWORK_INCLUDES})
+        find_package(OpenSSL REQUIRED)
+        target_link_libraries(jwt_selftest PRIVATE OpenSSL::Crypto)
+    else()
+        message(STATUS "jwt selftest not found in vendor/ — resolve packages first (pwsh tools/vendor.ps1).")
+    endif()
+    if(EXISTS ${VALIDATION_SELFTEST_SRC})
+        add_executable(validation_selftest ${VALIDATION_SELFTEST_SRC})
+        target_include_directories(validation_selftest PRIVATE ${FRAMEWORK_INCLUDES})
+    else()
+        message(STATUS "validation selftest not found in vendor/ — resolve packages first (pwsh tools/vendor.ps1).")
+    endif()
 endif()
 

@@ -169,7 +169,7 @@ are thin shims so bash muscle-memory keeps working.
 | Database | `artisan migrate`, `migrate:fresh --seed`, `migrate:status`, `migrate:rollback`, `db:seed` |
 | Inspect app | `artisan about`, `route:list`, `config:show`, `key:generate` |
 | JWT keys (api guard) | `artisan jwt:keys` |
-| Security self-tests | `cmake -B build -DLARAVELCPP_BUILD_TESTS=ON` then `cmake --build build --config Release` → run `build/Release/*_selftest.exe` |
+| Security self-tests | `cmake -B build -DLARAVELCPP_BUILD_TESTS=ON` then `cmake --build build --config Release` → run `build/Release/*_selftest.exe` (test sources ship inside the engine packages, `vendor/illuminate/<pkg>/tests/`) |
 | One-shot request | `bin\laravelcpp.exe http GET /api/health` |
 
 > `artisan`/`laravelcpp` are cmd shims generated at the project root by the
@@ -221,8 +221,7 @@ laravelcpp.cpp                     single binary: installer + artisan + http dis
 bin/                               built binary + runtime shared libs (gitignored)
 tools/build.ps1, tools/serve.ps1        cross-platform build + serve (single source of truth, pwsh 7)
 tools/build.sh, tools/serve.sh          bash shims that exec the pwsh scripts
-tools/jwt_selftest.cpp, tools/validation_selftest.cpp
-                                       security regression tests (opt-in build)
+vendor/illuminate/<pkg>/tests/         engine security self-tests (shipped inside the packages)
 ```
 
 ## Laravel mapping
