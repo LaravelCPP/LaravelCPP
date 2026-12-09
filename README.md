@@ -17,12 +17,12 @@ Everything is bundled inside the project folder. The `laravelcpp` binary lives n
 
 ```powershell
 # build the single binary inside the project (once, and after C++ changes)
-.\build.ps1
+pwsh tools\build.ps1
 
 # run artisan commands from the project directory
 laravelcpp artisan serve           # cmd / Windows Terminal
 .\laravelcpp artisan serve          # PowerShell (needs .\ because pwsh skips the cwd)
-.\serve.ps1                         # helper: build + serve
+pwsh tools\serve.ps1                # helper: build + serve
 ```
 
 From `cmd.exe`, the bundled `artisan.cmd` also lets you type `artisan serve` directly.
@@ -33,7 +33,7 @@ From `cmd.exe`, the bundled `artisan.cmd` also lets you type `artisan serve` dir
 cd C:\file_my\learn\mini_laravel
 .\laravelcpp new ..\my-app          # or: laravelcpp new C:\projects\my-app
 cd ..\my-app
-.\build.ps1
+pwsh tools\build.ps1
 laravelcpp artisan serve
 ```
 
@@ -77,7 +77,7 @@ Setting `LARAVELCPP_REGISTRY_SECRET` (and publishing `packages.json.sig` from
 `tools/vendor.ps1` resolves the dependency graph and copies the packages into
 `vendor/`, generating `vendor/autoload.h` (the C++ equivalent of
 `vendor/autoload.php`) and `vendor/packages.cmake` (include paths for CMake).
-`build.ps1` runs it automatically when `laravelcpp.json` changes.
+`tools/build.ps1` runs it automatically when `laravelcpp.json` changes.
 
 Package lookup order: a local `packages/<vendor>/<name>` directory wins; otherwise
 the package is fetched from the first working repository in `repositories`.
@@ -136,16 +136,18 @@ Native deps (Argon2id) are declared in `vcpkg.json` and resolved automatically b
 
 ```bash
 # Windows (PowerShell)
-.\build.ps1
-.\serve.ps1
+pwsh tools\build.ps1
+pwsh tools\serve.ps1
 
 # Linux / macOS (bash)
-chmod +x build.sh serve.sh
-./build.sh
-./serve.sh
+chmod +x tools/build.sh tools/serve.sh
+./tools/build.sh
+./tools/serve.sh
 ```
 
-No PHP, Composer, Node or Docker required.
+No PHP, Composer, Node or Docker required. All build/serve logic lives in
+`tools/build.ps1` + `tools/serve.ps1` (pwsh 7, cross-platform); the `.sh` files
+are thin shims so bash muscle-memory keeps working.
 
 ## Everyday workflow
 
@@ -153,8 +155,8 @@ No PHP, Composer, Node or Docker required.
 |---|---|
 | Start dev server | `laravelcpp artisan serve` (Windows: `.\laravelcpp`, Unix: `./laravelcpp`) |
 | Custom port | `laravelcpp artisan serve --host=0.0.0.0 --port=8080` |
-| Rebuild after C++ changes | Windows: `.\build.ps1` · Linux/macOS: `./build.sh` |
-| Build + serve in one | Windows: `.\serve.ps1` · Linux/macOS: `./serve.sh` |
+| Rebuild after C++ changes | Windows: `pwsh tools\build.ps1` · Linux/macOS: `./tools/build.sh` |
+| Build + serve in one | Windows: `pwsh tools\serve.ps1` · Linux/macOS: `./tools/serve.sh` |
 | View/CSS change only | refresh the browser (no rebuild) |
 | Create controller | `laravelcpp artisan make:controller ReportController` |
 | Create model | `laravelcpp artisan make:model Invoice` |
@@ -205,7 +207,8 @@ resources/views/                   Blade-style templates (*.html)
 routes/web.cpp, routes/api.cpp     route registration
 storage/framework/                 sessions, cache, logs
 laravelcpp.cpp                     single binary: installer + artisan + http dispatcher
-build.ps1 / serve.ps1
+tools/build.ps1, tools/serve.ps1        cross-platform build + serve (single source of truth, pwsh 7)
+tools/build.sh, tools/serve.sh          bash shims that exec the pwsh scripts
 ```
 
 ## Laravel mapping

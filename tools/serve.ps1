@@ -1,4 +1,5 @@
 # Cross-platform serve (Windows/Linux/macOS) — build then run the dev server.
+# Lives in tools/ (kept out of the project root).
 param(
     [string]$HostName = "127.0.0.1",
     [int]$Port = 8000,
@@ -6,10 +7,11 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-Set-Location -LiteralPath $PSScriptRoot
+$project = Split-Path -Parent $PSScriptRoot
+Set-Location -LiteralPath $project
 
-$isWindows = $IsWindows -or ($env:OS -eq "Windows_NT")
-$binary = if ($isWindows) { ".\laravelcpp.exe" } else { "./laravelcpp" }
+$onWindows = $IsWindows -or ($env:OS -eq "Windows_NT")
+$binary = if ($onWindows) { ".\laravelcpp.exe" } else { "./laravelcpp" }
 
 if (-not $SkipBuild) {
     & "$PSScriptRoot/build.ps1"
@@ -18,4 +20,4 @@ if (-not $SkipBuild) {
 Write-Host ""
 Write-Host "Starting LaravelCpp development server on http://${HostName}:${Port}" -ForegroundColor Cyan
 Write-Host "Press Ctrl+C to stop. Rebuild and restart after changing C++ code." -ForegroundColor Yellow
-& "$PSScriptRoot/$binary" artisan serve --host=$HostName --port=$Port
+& "$project/$binary" artisan serve --host=$HostName --port=$Port
