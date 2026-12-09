@@ -78,6 +78,11 @@ else()
     target_link_libraries(laravelcpp PRIVATE Threads::Threads)
 endif()
 
+# OpenSSL for cookie integrity (HMAC-SHA256) — Fase 5 session hardening.
+# Also needed for upcoming Fase 4 JWT/JWKS signature verification.
+find_package(OpenSSL REQUIRED)
+target_link_libraries(laravelcpp PRIVATE OpenSSL::Crypto)
+
 if(WIN32)
     target_link_libraries(laravelcpp PRIVATE ws2_32)
 endif()
