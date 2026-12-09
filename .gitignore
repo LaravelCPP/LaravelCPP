@@ -18,7 +18,12 @@ database/database.json
 storage/framework/database.json
 storage/framework/sessions/*.json
 storage/framework/cache/throttle/
+storage/framework/cache/data/
+storage/oauth/*.pem
 storage/logs/*.log
+
+# Local session notes (not repo content — never push)
+SESSION_REVIEW.md
 
 # Local package overrides (mirror of laravelcpp-packages registry)
 packages/

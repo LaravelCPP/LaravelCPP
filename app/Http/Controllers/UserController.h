@@ -39,7 +39,8 @@ public:
     Response create(Request& request) { return renderView("users.create", Value::object()); }
 
     Response store(Request& request) {
-        App::Http::Requests::StoreUserRequest::validate(request);
+        App::Http::Requests::StoreUserRequest form{request};  // validates in ctor
+        (void)form;
         Value payload = Value::object();
         payload["name"] = request.input("name").toString();
         payload["email"] = request.input("email").toString();

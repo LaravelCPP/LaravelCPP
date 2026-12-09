@@ -83,7 +83,29 @@ endif()
 find_package(OpenSSL REQUIRED)
 target_link_libraries(laravelcpp PRIVATE OpenSSL::Crypto)
 
+# libcurl for remote HTTPS JWKS fetch (illuminate/jwt JwkResolverCurl.h, opt-in).
+# The jwt package core is libcurl-free; only the curl fetcher header needs this.
+find_package(CURL CONFIG QUIET)
+if(CURL_FOUND)
+    target_link_libraries(laravelcpp PRIVATE CURL::libcurl)
+    target_compile_definitions(laravelcpp PRIVATE LARAVELCPP_HAVE_CURL)
+else()
+    message(STATUS "libcurl not found via vcpkg; remote JWKS fetch disabled (local-key JWT still works).")
+endif()
+
 if(WIN32)
     target_link_libraries(laravelcpp PRIVATE ws2_32)
 endif()
+
+# Fase 4 — JWT/JWKS self-test (RS256 sign/verify, tamper, alg whitelist, claims).
+add_executable(jwt_selftest
+    tools/jwt_selftest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/cache/Illuminate/Cache/Cache.cpp)
+target_include_directories(jwt_selftest PRIVATE ${FRAMEWORK_INCLUDES})
+find_package(OpenSSL REQUIRED)
+target_link_libraries(jwt_selftest PRIVATE OpenSSL::Crypto)
+
+# Fase 6 — Validation self-test (new rules + FormRequest macros).
+add_executable(validation_selftest tools/validation_selftest.cpp)
+target_include_directories(validation_selftest PRIVATE ${FRAMEWORK_INCLUDES})
 

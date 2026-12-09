@@ -19,6 +19,7 @@
     "illuminate/auth": "*",
     "illuminate/hashing": "*",
     "illuminate/cache": "*",
+    "illuminate/jwt": "*",
     "illuminate/server": "*"
   },
   "autoload": {

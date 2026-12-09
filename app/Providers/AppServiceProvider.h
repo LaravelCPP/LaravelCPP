@@ -1,13 +1,20 @@
 #pragma once
+#include <fstream>
 #include <memory>
+#include <sstream>
 
 #include "Illuminate/Auth/AuthManager.h"
+#include "Illuminate/Auth/SessionGuard.h"
 #include "Illuminate/Cache/Cache.h"
 #include "Illuminate/Cache/Repository.h"
 #include "Illuminate/Contracts/Http/Middleware.h"
 #include "Illuminate/Database/Connection.h"
 #include "Illuminate/Database/Migrations/Migrator.h"
 #include "Illuminate/Foundation/Application.h"
+#include "Illuminate/Jwt/Jwt.h"
+#include "Illuminate/Jwt/JwkResolver.h"
+#include "Illuminate/Jwt/JwkResolverCurl.h"
+#include "Illuminate/Jwt/JwtGuard.h"
 #include "Illuminate/Support/ClassString.h"
 #include "Illuminate/Support/ServiceProvider.h"
 #include "Illuminate/View/Factory.h"
@@ -59,9 +66,56 @@ public:
             return std::make_shared<Illuminate::View::Factory>(app_.basePath("resources/views"));
         });
 
-        container.bind<Illuminate::Auth::AuthManager>([this](Illuminate::Container& container) {
-            return std::make_shared<Illuminate::Auth::AuthManager>(
-                *container.make<Illuminate::Database::Manager>());
+        container.singleton<Illuminate::Auth::AuthManager>([this](Illuminate::Container& container) {
+            auto manager = std::make_shared<Illuminate::Auth::AuthManager>();
+
+            // web guard — session-backed (the v1.1.0 AuthManager logic, now SessionGuard).
+            auto database = container.make<Illuminate::Database::Manager>();
+            auto session = std::make_shared<Illuminate::Auth::SessionGuard>(*database);
+            manager->addGuard("web", session);
+
+            // api guard — stateless JWT. Registered only when a key/JWKS is
+            // configured; otherwise requests to auth:api simply 401.
+            const auto auth = app_.config().get("auth");
+            const std::string alg = auth["jwt"]["alg"].toString();
+            Illuminate::Jwt::VerifyOptions opts;
+            opts.issuer = auth["jwt"]["iss"].toString();
+            opts.audience = auth["jwt"]["aud"].toString();
+            opts.maxLifetime = auth["jwt"]["max_lifetime"].asInt();
+            opts.clockSkew = auth["jwt"]["clock_skew"].asInt();
+
+            const std::string privPem = resolveKeyPem(auth["jwt"]["keys"]["private"],
+                                                     auth["jwt"]["keys"]["private_file"]);
+            const std::string pubPem = resolveKeyPem(auth["jwt"]["keys"]["public"],
+                                                    auth["jwt"]["keys"]["public_file"]);
+            const std::string jwksUrl = auth["jwt"]["jwks"]["url"].toString();
+
+            std::shared_ptr<Illuminate::Auth::Guard> apiGuard;
+            if (!jwksUrl.empty()) {
+                // Remote JWKS path.
+#ifdef LARAVELCPP_HAVE_CURL
+                auto fetcher = std::make_shared<Illuminate::Jwt::CurlJwksFetcher>();
+                Illuminate::Jwt::JwkResolver::Fetcher fetchFn =
+                    [fetcher](const std::string& url) { return (*fetcher)(url); };
+                auto resolver = std::make_shared<Illuminate::Jwt::JwkResolver>(
+                    jwksUrl, fetchFn, auth["jwt"]["jwks"]["ttl"].asInt());
+                Illuminate::Jwt::JwtParser parser(
+                    [resolver](const std::string& kid) -> const Illuminate::Support::Value& {
+                        return resolver->jwks().lookup(kid);
+                    });
+                apiGuard = std::make_shared<Illuminate::Auth::JwtGuard>(*database, std::move(parser), "users", opts);
+#else
+                std::cerr << "WARN: JWT_JWKS_URL set but libcurl not linked; api guard disabled.\n";
+#endif
+            } else if (!pubPem.empty()) {
+                // Local PEM verify path (dev keypair from `artisan jwt:keys`).
+                Illuminate::Jwt::JwtParser parser(pubPem);
+                apiGuard = std::make_shared<Illuminate::Auth::JwtGuard>(*database, std::move(parser), "users", opts);
+            }
+            if (apiGuard) manager->addGuard("api", apiGuard);
+
+            manager->setDefaultGuard(auth["default"].toString());
+            return manager;
         });
 
         // Cache: FileStore by default (persists across restarts). ArrayStore for tests.
@@ -109,6 +163,21 @@ private:
         container.singleton(Illuminate::Support::classString<T>(), [](Illuminate::Container&) -> std::any {
             return std::shared_ptr<Illuminate::Contracts::Http::Middleware>(std::make_shared<T>());
         });
+    }
+
+    // Resolve a JWT PEM key: prefer an env-provided string, else read the file
+    // at the configured relative path (resolved against the project base).
+    std::string resolveKeyPem(const Illuminate::Support::Value& envValue,
+                              const Illuminate::Support::Value& fileValue) const {
+        const std::string direct = envValue.toString();
+        if (!direct.empty()) return direct;
+        const std::string rel = fileValue.toString();
+        if (rel.empty()) return "";
+        std::ifstream stream(app_.basePath(rel), std::ios::binary);
+        if (!stream) return "";
+        std::ostringstream ss;
+        ss << stream.rdbuf();
+        return ss.str();
     }
 };
 

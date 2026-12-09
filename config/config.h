@@ -5,5 +5,6 @@ namespace Config {
 
 Illuminate::Support::Value loadAppConfig();
 Illuminate::Support::Value loadDatabaseConfig();
+Illuminate::Support::Value loadAuthConfig();
 
 }

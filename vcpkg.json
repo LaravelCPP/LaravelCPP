@@ -7,7 +7,11 @@
   "license": "GPL-3.0-only",
   "dependencies": [
     "argon2",
-    "openssl"
+    "openssl",
+    {
+      "name": "curl",
+      "features": ["ssl"]
+    }
   ],
   "builtin-baseline": "13e97b5495758e7e98b080b21bfd6a549c76a8e3"
 }

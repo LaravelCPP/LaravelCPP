@@ -8,6 +8,12 @@
 #include <string>
 #include <vector>
 
+#include <openssl/bio.h>
+#include <openssl/bn.h>
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+#include <openssl/rsa.h>
+
 #include "Illuminate/Database/Migrations/Migrator.h"
 #include "Illuminate/Foundation/Application.h"
 #include "Illuminate/Http/Server.h"
@@ -36,6 +42,7 @@ public:
         if (command == "migrate:rollback") return migrateRollback(argc, argv);
         if (command == "db:seed") return seed();
         if (command == "key:generate") return keyGenerate();
+        if (command == "jwt:keys") return jwtKeys();
         if (command == "vendor:install" || command == "vendor:update") return vendorInstall(command);
         if (command == "vendor:list") return vendorList();
         if (command == "make:controller") return makeController(argc, argv);
@@ -58,6 +65,7 @@ private:
         std::cout << "  migrate:rollback   Roll back the last migration batch\n";
         std::cout << "  db:seed            Seed the database\n";
         std::cout << "  key:generate       Set the application key\n";
+        std::cout << "  jwt:keys           Generate RS256 keypair for the api (jwt) guard\n";
         std::cout << "  vendor:install     Resolve and install engine packages into vendor/\n";
         std::cout << "  vendor:update      Re-resolve engine packages and refresh vendor/\n";
         std::cout << "  vendor:list        List installed engine packages\n";
@@ -208,6 +216,42 @@ private:
         for (const auto& line : lines) stream << line << "\n";
 
         std::cout << "  INFO  Application key set successfully.\n";
+        return 0;
+    }
+
+    int jwtKeys() {
+        // Generate a 2048-bit RSA keypair and write PEM files to storage/oauth/.
+        // The api guard reads these via config auth.jwt.keys.{private,public}_file.
+        // shortcut: low-level RSA keygen (deprecated in OpenSSL 3 but stable);
+        //   EVP_PKEY_keygen would be the forward path — not worth it for a dev tool.
+        EVP_PKEY* pkey = EVP_PKEY_new();
+        BIGNUM* e = BN_new();
+        BN_set_word(e, RSA_F4);
+        RSA* rsa = RSA_new();
+        if (RSA_generate_key_ex(rsa, 2048, e, nullptr) != 1) {
+            BN_free(e); RSA_free(rsa); EVP_PKEY_free(pkey);
+            std::cout << "  ERROR  RSA keygen failed.\n";
+            return 1;
+        }
+        EVP_PKEY_assign_RSA(pkey, rsa);
+        BN_free(e);
+
+        const std::string dir = app_.basePath("storage/oauth");
+        std::filesystem::create_directories(dir);
+        const std::string privPath = dir + "/jwt-private.pem";
+        const std::string pubPath = dir + "/jwt-public.pem";
+
+        BIO* privBio = BIO_new_file(privPath.c_str(), "wb");
+        PEM_write_bio_PrivateKey(privBio, pkey, nullptr, nullptr, 0, nullptr, nullptr);
+        BIO_free(privBio);
+        BIO* pubBio = BIO_new_file(pubPath.c_str(), "wb");
+        PEM_write_bio_PUBKEY(pubBio, pkey);
+        BIO_free(pubBio);
+        EVP_PKEY_free(pkey);
+
+        std::cout << "  INFO  RS256 keypair written to storage/oauth/.\n";
+        std::cout << "         private: " << relativePath(privPath) << "\n";
+        std::cout << "         public:  " << relativePath(pubPath) << "\n";
         return 0;
     }
 

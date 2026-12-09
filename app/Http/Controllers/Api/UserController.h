@@ -1,8 +1,17 @@
 #pragma once
+#include <fstream>
+#include <sstream>
+
 #include "../Controller.h"
+#include "Illuminate/Auth/AuthManager.h"
+#include "Illuminate/Database/Connection.h"
+#include "Illuminate/Foundation/Application.h"
+#include "Illuminate/Hashing/Hash.h"
 #include "Illuminate/Http/Exceptions/HttpException.h"
 #include "Illuminate/Http/Request.h"
+#include "Illuminate/Jwt/Jwt.h"
 #include "Illuminate/Support/Value.h"
+#include "Illuminate/Support/helpers.h"
 #include "app/Http/Requests/StoreUserRequest.h"
 #include "app/Models/User.h"
 
@@ -32,7 +41,8 @@ public:
     }
 
     Response store(Request& request) {
-        App::Http::Requests::StoreUserRequest::validate(request);
+        App::Http::Requests::StoreUserRequest form{request};  // validates in ctor
+        (void)form;
         Value payload = Value::object();
         payload["name"] = request.input("name").toString();
         payload["email"] = request.input("email").toString();
@@ -61,8 +71,79 @@ public:
         return noContent();
     }
 
+    // POST /api/login — validate credentials, mint an RS256 JWT.
+    Response login(Request& request) {
+        const std::string email = request.input("email").toString();
+        const std::string password = request.input("password").toString();
+        auto deny = []() {
+            Value body = Value::object();
+            body["message"] = "Invalid credentials.";
+            return Response::json(body, 401);
+        };
+        if (email.empty() || password.empty()) return deny();
+
+        auto& database = *Illuminate::app().make<Illuminate::Database::Manager>();
+        Value user = database.query("users").where("email", email).first();
+        if (user.isNull() || !Illuminate::Hashing::check(password, user["password"].toString())) {
+            // OWASP V2.1.7: generic error — no user-enumeration via response body.
+            return deny();
+        }
+
+        const std::string privPem = readJwtPrivateKey();
+        if (privPem.empty()) {
+            Value body = Value::object();
+            body["message"] = "JWT keypair not configured (run: artisan jwt:keys).";
+            return Response::json(body, 500);
+        }
+
+        const auto jwtCfg = Illuminate::config("auth.jwt");
+        Illuminate::Jwt::Claims claims;
+        claims.alg = jwtCfg["alg"].toString();
+        claims.iss = jwtCfg["iss"].toString();
+        claims.aud = jwtCfg["aud"].toString();
+        claims.ttl = jwtCfg["ttl"].asInt();
+        claims.sub = user["id"].toString();  // opaque id reference, no sensitive data
+
+        Illuminate::Jwt::JwtBuilder builder(privPem);
+        const std::string token = builder.encode(claims);
+
+        Value data = Value::object();
+        data["token"] = token;
+        data["token_type"] = "Bearer";
+        data["expires_in"] = claims.ttl;
+        data["user"] = App::Models::User::present(user);
+        return success(data);
+    }
+
+    // GET /api/me — protected by auth:api (JwtGuard). Returns the resolved user.
+    Response me(Request& request) {
+        auto auth = Illuminate::app().make<Illuminate::Auth::AuthManager>();
+        Value user = auth->guard("api")->user(request);
+        if (user.isNull()) {
+            Value body = Value::object();
+            body["message"] = "Unauthenticated.";
+            return Response::json(body, 401);
+        }
+        Value data = Value::object();
+        data["data"] = App::Models::User::present(user);
+        return success(data);
+    }
+
 private:
     Response createdResponse(const Value& data) { return Response::json(data, 201); }
+
+    static std::string readJwtPrivateKey() {
+        const auto keys = Illuminate::config("auth.jwt.keys");
+        const std::string direct = keys["private"].toString();
+        if (!direct.empty()) return direct;
+        const std::string rel = keys["private_file"].toString();
+        if (rel.empty()) return "";
+        std::ifstream stream(Illuminate::base_path(rel), std::ios::binary);
+        if (!stream) return "";
+        std::ostringstream ss;
+        ss << stream.rdbuf();
+        return ss.str();
+    }
 };
 
 }

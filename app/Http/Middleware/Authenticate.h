@@ -18,7 +18,10 @@ public:
     Illuminate::Http::Response handle(Illuminate::Http::Request& request, Illuminate::Contracts::Http::Next next,
                                       const std::vector<std::string>& params = {}) override {
         auto auth = Illuminate::app().make<Illuminate::Auth::AuthManager>();
-        if (auth->check(request)) return next(request);
+        // params[0] = guard name (e.g. "api" for `auth:api`); empty -> default.
+        const std::string guardName = params.empty() ? std::string() : params[0];
+        auto guard = auth->guard(guardName);
+        if (guard && guard->check(request)) return next(request);
 
         if (request.expectsJson()) {
             Illuminate::Support::Value payload = Illuminate::Support::Value::object();
