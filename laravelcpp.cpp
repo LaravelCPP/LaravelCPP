@@ -20,7 +20,7 @@ const char* Version = "1.0.0";
 bool skipPath(const fs::path& relative) {
     if (relative.empty()) return false;
     const std::string text = relative.generic_string();
-    static const std::vector<std::string> skipDirectories = {".git", "build", ".kilo", "vendor"};
+    static const std::vector<std::string> skipDirectories = {".git", "build", ".kilo", "vendor", "bin", "packages"};
     for (const auto& directory : skipDirectories) {
         if (text == directory || text.rfind(directory + "/", 0) == 0) return true;
     }
@@ -98,8 +98,8 @@ fs::path skeletonDirectory(const fs::path& executable) {
 void printUsage() {
     std::cout << "\n  LaravelCpp v" << Version << "\n\n";
     std::cout << "  Run from the project directory with the bundled binary:\n";
-    std::cout << "    laravelcpp artisan serve        (cmd / windows terminal)\n";
-    std::cout << "    .\\laravelcpp artisan serve     (PowerShell)\n\n";
+    std::cout << "    artisan serve                     (cmd / windows terminal, after build)\n";
+    std::cout << "    .\\bin\\laravelcpp.exe artisan     (PowerShell / explicit)\n\n";
     std::cout << "  Usage:\n";
     std::cout << "    laravelcpp new <name>                  Create a new application\n";
     std::cout << "    laravelcpp artisan <command> [options]  Run an Artisan command\n";
@@ -139,8 +139,8 @@ int createApplication(const fs::path& executable, const std::string& name) {
     std::cout << "\n  LaravelCpp installed successfully.\n\n";
     std::cout << "  Next steps:\n\n";
     std::cout << "    cd " << applicationName << "\n";
-    std::cout << "    .\\build.ps1\n";
-    std::cout << "    laravelcpp artisan dev\n\n";
+    std::cout << "    pwsh tools\\build.ps1\n";
+    std::cout << "    artisan serve\n\n";
     std::cout << "  Then open http://localhost:8000 in your browser.\n\n";
     return 0;
 }

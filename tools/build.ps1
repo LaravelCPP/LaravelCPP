@@ -15,6 +15,8 @@ Set-Location -LiteralPath $project
 
 $onWindows = $IsWindows -or ($env:OS -eq "Windows_NT")
 $binary = if ($onWindows) { "laravelcpp.exe" } else { "laravelcpp" }
+# Runtime artefacts (binary + shared libs) live in bin/, not the project root.
+$binDir = Join-Path $project "bin"
 
 # Resolve Composer-style packages into vendor/ when manifest changed.
 if (-not $SkipVendor -and (
@@ -64,36 +66,37 @@ $candidates = @(
 $built = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $built) { throw "Build artefact not found in $buildDir." }
 
-# Copy artefact + ALL runtime libraries sitting beside it in the build dir.
+# Copy artefact + ALL runtime libraries into bin/.
 # CMake/vcpkg already placed every needed DLL next to the artefact, so this
 # stays correct as dependencies change — no per-DLL list to maintain.
 $artifactDir = Split-Path -Parent $built
-Copy-Item -LiteralPath $built -Destination (Join-Path $project $binary) -Force
+New-Item -ItemType Directory -Path $binDir -Force | Out-Null
+Copy-Item -LiteralPath $built -Destination (Join-Path $binDir $binary) -Force
 if ($onWindows) {
-    # Windows convention: also keep the extensionless copy for uniform docs.
-    Copy-Item -LiteralPath $built -Destination (Join-Path $project "laravelcpp") -Force
     Get-ChildItem -LiteralPath $artifactDir -Filter *.dll -ErrorAction SilentlyContinue |
         Where-Object { $_.Name -notlike "*selftest*" } |
-        Copy-Item -Destination $project -Force
+        Copy-Item -Destination $binDir -Force
 } else {
     # Unix: vcpkg dynamic libs land in vcpkg_installed/<triplet>/lib (and bin).
+    # The binary is built with RPATH $ORIGIN, so ./bin/laravelcpp finds them
+    # sitting beside it without LD_LIBRARY_PATH.
     foreach ($libDir in @("lib", "bin")) {
         Get-ChildItem -LiteralPath (Join-Path $buildDir "vcpkg_installed") -Directory -ErrorAction SilentlyContinue | ForEach-Object {
             $dir = Join-Path $_.FullName $libDir
             Get-ChildItem -LiteralPath $dir -ErrorAction SilentlyContinue |
                 Where-Object { $_.Name -match '\.(so|dylib)(\.|$)' } |
-                Copy-Item -Destination $project -Force
+                Copy-Item -Destination $binDir -Force
         }
     }
 }
 
-# Windows command shims (project root).
+# Windows command shims at the project root (one-word UX: `artisan serve`).
 if ($onWindows) {
-    $shim = "@echo off`r`n`"%~dp0laravelcpp.exe`" %*`r`n"
+    $shim = "@echo off`r`n`"%~dp0bin\laravelcpp.exe`" %*`r`n"
     Set-Content -LiteralPath (Join-Path $project "laravelcpp.cmd") -Value $shim -NoNewline
-    $artisanShim = "@echo off`r`n`"%~dp0laravelcpp.exe`" artisan %*`r`n"
+    $artisanShim = "@echo off`r`n`"%~dp0bin\laravelcpp.exe`" artisan %*`r`n"
     Set-Content -LiteralPath (Join-Path $project "artisan.cmd") -Value $artisanShim -NoNewline
 }
 
 Write-Host "Build complete." -ForegroundColor Green
-Write-Host "From the project directory, run: ./$binary artisan serve   (or .\laravelcpp.cmd artisan serve)"
+Write-Host "From the project directory, run: artisan serve   (cmd) / .\bin\laravelcpp.exe artisan serve   (pwsh)"

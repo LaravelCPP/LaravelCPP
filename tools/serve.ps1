@@ -11,7 +11,7 @@ $project = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $project
 
 $onWindows = $IsWindows -or ($env:OS -eq "Windows_NT")
-$binary = if ($onWindows) { ".\laravelcpp.exe" } else { "./laravelcpp" }
+$binary = if ($onWindows) { ".\bin\laravelcpp.exe" } else { "./bin/laravelcpp" }
 
 if (-not $SkipBuild) {
     & "$PSScriptRoot/build.ps1"
@@ -20,4 +20,5 @@ if (-not $SkipBuild) {
 Write-Host ""
 Write-Host "Starting LaravelCpp development server on http://${HostName}:${Port}" -ForegroundColor Cyan
 Write-Host "Press Ctrl+C to stop. Rebuild and restart after changing C++ code." -ForegroundColor Yellow
-& "$project/$binary" artisan serve --host=$HostName --port=$Port
+# CWD is the project root (Set-Location above); binary lives in bin/.
+& $binary artisan serve --host=$HostName --port=$Port
