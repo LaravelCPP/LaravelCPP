@@ -103,15 +103,19 @@ if(WIN32)
     target_link_libraries(laravelcpp PRIVATE ws2_32)
 endif()
 
-# Fase 4 — JWT/JWKS self-test (RS256 sign/verify, tamper, alg whitelist, claims).
-add_executable(jwt_selftest
-    tools/jwt_selftest.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/cache/Illuminate/Cache/Cache.cpp)
-target_include_directories(jwt_selftest PRIVATE ${FRAMEWORK_INCLUDES})
-find_package(OpenSSL REQUIRED)
-target_link_libraries(jwt_selftest PRIVATE OpenSSL::Crypto)
+# Security self-tests (JWT crypto + validation rules) — regression proof for
+# the OWASP hardening. Opt-in only: cmake -B build -DLARAVELCPP_BUILD_TESTS=ON
+# Default OFF keeps the everyday build producing just the app binary.
+option(LARAVELCPP_BUILD_TESTS "Build security self-tests" OFF)
+if(LARAVELCPP_BUILD_TESTS)
+    add_executable(jwt_selftest
+        tools/jwt_selftest.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/cache/Illuminate/Cache/Cache.cpp)
+    target_include_directories(jwt_selftest PRIVATE ${FRAMEWORK_INCLUDES})
+    find_package(OpenSSL REQUIRED)
+    target_link_libraries(jwt_selftest PRIVATE OpenSSL::Crypto)
 
-# Fase 6 — Validation self-test (new rules + FormRequest macros).
-add_executable(validation_selftest tools/validation_selftest.cpp)
-target_include_directories(validation_selftest PRIVATE ${FRAMEWORK_INCLUDES})
+    add_executable(validation_selftest tools/validation_selftest.cpp)
+    target_include_directories(validation_selftest PRIVATE ${FRAMEWORK_INCLUDES})
+endif()
 
