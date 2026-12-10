@@ -47,6 +47,16 @@ if (-not $toolchain) {
 $buildDir = Join-Path $project "build"
 $cmakeArgs = @("-B", $buildDir, "-S", ".")
 if ($toolchain) { $cmakeArgs += @("-DCMAKE_TOOLCHAIN_FILE=$toolchain") }
+# Windows: STATIC triplet — the root runner is self-contained (no DLLs, no PATH
+# ritual). The Windows loader only searches the exe's own dir + PATH, never
+# subdirectories, so a dynamic build would break bare `laravelcpp` invocations.
+# Unix keeps the default triplet; the runner's RPATH points into bin/.
+if ($onWindows -and $toolchain) {
+    $cmakeArgs += @("-DVCPKG_TARGET_TRIPLET=x64-windows-static")
+    # Match the static triplet's CRT (/MT) — removes LNK4098 and makes the
+    # runner independent of the VC++ redistributable too.
+    $cmakeArgs += @("-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded")
+}
 
 Write-Host "Configuring (CMake + vcpkg manifest) ..." -ForegroundColor Cyan
 cmake @cmakeArgs
@@ -66,23 +76,18 @@ $candidates = @(
 $built = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $built) { throw "Build artefact not found in $buildDir." }
 
-# Copy the binary to the project ROOT (it is the project runner, like `php`),
-# and ALL runtime libraries into bin/.
-# CMake/vcpkg already placed every needed DLL next to the artefact, so this
-# stays correct as dependencies change — no per-DLL list to maintain.
-# Windows loader searches the exe's own dir then PATH, so the root .cmd shims
-# prepend bin\ to PATH; on Unix the binary carries RPATH $ORIGIN/bin.
+# Deploy: the runner goes to the project ROOT (it is the project's single
+# entry point — everything is dispatched through laravelcpp).
+# Windows: static build — nothing else to deploy, bin/ is not used.
+# Unix: shared libs go into bin/ (found via the runner's RPATH $ORIGIN/bin).
 $artifactDir = Split-Path -Parent $built
-New-Item -ItemType Directory -Path $binDir -Force | Out-Null
 Copy-Item -LiteralPath $built -Destination (Join-Path $project $binary) -Force
 if ($onWindows) {
-    Get-ChildItem -LiteralPath $artifactDir -Filter *.dll -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -notlike "*selftest*" } |
-        Copy-Item -Destination $binDir -Force
+    Get-ChildItem -LiteralPath $artifactDir -Filter *.dll -ErrorAction SilentlyContinue | ForEach-Object {
+        Write-Warning "Static triplet expected, but found a DLL beside the artefact: $($_.Name)"
+    }
 } else {
-    # Unix: vcpkg dynamic libs land in vcpkg_installed/<triplet>/lib (and bin).
-    # The binary is built with RPATH $ORIGIN/bin, so ./laravelcpp finds them in
-    # bin/ without LD_LIBRARY_PATH.
+    New-Item -ItemType Directory -Path $binDir -Force | Out-Null
     foreach ($libDir in @("lib", "bin")) {
         Get-ChildItem -LiteralPath (Join-Path $buildDir "vcpkg_installed") -Directory -ErrorAction SilentlyContinue | ForEach-Object {
             $dir = Join-Path $_.FullName $libDir
@@ -93,16 +98,13 @@ if ($onWindows) {
     }
 }
 
-# Windows command shims at the project root (one-word UX: `artisan serve`).
-# Both prepend bin\ to PATH so the root exe finds its runtime libraries.
-# NOTE: typing bare `laravelcpp` in cmd resolves to the .exe directly (bypassing
-# the shim) — use `artisan ...` or type the shim's full name instead.
+# Windows artisan shim (one-word UX). The static exe is invoked bare — no PATH
+# manipulation needed, and laravelcpp.cmd is gone (bare `laravelcpp` now works
+# directly since the exe has no external DLLs).
 if ($onWindows) {
-    $shim = "@echo off`r`nset `"PATH=%~dp0bin;%PATH%`"`r`n`"%~dp0laravelcpp.exe`" %*`r`n"
-    Set-Content -LiteralPath (Join-Path $project "laravelcpp.cmd") -Value $shim -NoNewline
-    $artisanShim = "@echo off`r`nset `"PATH=%~dp0bin;%PATH%`"`r`n`"%~dp0laravelcpp.exe`" artisan %*`r`n"
+    $artisanShim = "@echo off`r`n`"%~dp0laravelcpp.exe`" artisan %*`r`n"
     Set-Content -LiteralPath (Join-Path $project "artisan.cmd") -Value $artisanShim -NoNewline
 }
 
 Write-Host "Build complete." -ForegroundColor Green
-Write-Host "From the project directory, run: artisan serve   (cmd) / pwsh tools\serve.ps1"
+Write-Host "From the project directory, run: laravelcpp artisan serve   (or: artisan serve)"

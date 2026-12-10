@@ -15,25 +15,23 @@ binary, `artisan` is the command group, then the command itself.
 
 Everything is bundled inside the project folder. The project runner
 (`laravelcpp.exe` / `laravelcpp`) lives at the project root — like `php` — and
-its runtime libraries live in **`bin/`**. Nothing is installed into your
-environment and nothing is added to PATH.
+is **fully self-contained** on Windows (statically linked: no DLLs, no PATH
+setup). On Linux/macOS its shared libraries live in **`bin/`** and are found
+via the runner's RPATH automatically.
 
 ```powershell
-# build the runner at the root + runtime libs into bin/ (once, and after C++ changes)
+# build the self-contained runner (once, and after C++ changes)
 pwsh tools\build.ps1
 
-# run artisan commands from the project directory
-artisan serve                        # cmd / Windows Terminal (shim sets bin\ on PATH)
-.\artisan.cmd serve                  # PowerShell (pwsh runs .cmd shims fine)
+# everything is dispatched through laravelcpp — bare invocations work
+.\laravelcpp.exe artisan serve       # PowerShell
+laravelcpp artisan serve             # cmd / Windows Terminal
+artisan serve                        # one-word shim -> laravelcpp artisan serve
 pwsh tools\serve.ps1                 # helper: build + serve
 ```
 
 On Linux/macOS the runner is `./laravelcpp` — its RPATH points into `bin/`,
 so it finds its shared libs without any `LD_LIBRARY_PATH` setup.
-
-> Windows loader only searches the exe's own directory and PATH, so direct
-> invocation of the root exe (`.\laravelcpp.exe ...`) needs `bin\` on PATH —
-> the `artisan`/`laravelcpp.cmd` shims do that for you.
 
 ## Create a new project
 
@@ -163,8 +161,8 @@ are thin shims so bash muscle-memory keeps working.
 
 | Step | Command (from the project folder) |
 |---|---|
-| Start dev server | `artisan serve` (cmd) · `.\artisan.cmd serve` (pwsh) · `./laravelcpp artisan serve` (Unix) |
-| Custom port | `artisan serve --host=0.0.0.0 --port=8080` |
+| Start dev server | `laravelcpp artisan serve` (Windows) · `./laravelcpp artisan serve` (Unix) |
+| Custom port | `laravelcpp artisan serve --host=0.0.0.0 --port=8080` |
 | Rebuild after C++ changes | Windows: `pwsh tools\build.ps1` · Linux/macOS: `./tools/build.sh` |
 | Build + serve in one | Windows: `pwsh tools\serve.ps1` · Linux/macOS: `./tools/serve.sh` |
 | View/CSS change only | refresh the browser (no rebuild) |
@@ -175,10 +173,11 @@ are thin shims so bash muscle-memory keeps working.
 | Inspect app | `artisan about`, `route:list`, `config:show`, `key:generate` |
 | JWT keys (api guard) | `artisan jwt:keys` |
 | Security self-tests | `cmake -B build -DLARAVELCPP_BUILD_TESTS=ON` then `cmake --build build --config Release` → run `build/Release/*_selftest.exe` (test sources ship inside the engine packages, `vendor/illuminate/<pkg>/tests/`) |
-| One-shot request | `artisan http GET /api/health` |
+| One-shot request | `laravelcpp http GET /api/health` |
 
-> `artisan`/`laravelcpp.cmd` are cmd shims generated at the project root; they
-> prepend `bin\` to PATH so the root runner finds its runtime libraries.
+> `artisan` is a one-word shim generated at the project root; everything is
+> dispatched through the self-contained `laravelcpp` runner (statically linked
+> on Windows — bare invocations need no PATH setup).
 
 ## Command reference
 
@@ -191,8 +190,8 @@ laravelcpp http <METHOD> <PATH> [BODY|-] [HEADER:VALUE ...]
 laravelcpp --version            Show version
 ```
 
-(`laravelcpp` above = `laravelcpp.cmd` on Windows — bare `laravelcpp` in cmd
-resolves to the .exe and misses the PATH shim — `./laravelcpp` on Unix.)
+(`laravelcpp` above = `laravelcpp.exe` on Windows — statically linked, runs
+bare — `./laravelcpp` on Unix.)
 
 ## Directory structure (Laravel → LaravelCpp)
 
@@ -223,8 +222,8 @@ routes/web.cpp, routes/api.cpp     route registration
 storage/framework/                 sessions, cache, logs
 storage/oauth/                     JWT keypair (artisan jwt:keys; gitignored)
 laravelcpp.cpp                     single binary: installer + artisan + http dispatcher
-laravelcpp.exe / laravelcpp        project runner at the root (built, gitignored)
-bin/                               runtime shared libs for the runner (gitignored)
+laravelcpp.exe / laravelcpp        self-contained project runner at the root (built, gitignored)
+bin/                               Unix only: runtime shared libs for the runner (gitignored)
 tools/build.ps1, tools/serve.ps1        cross-platform build + serve (single source of truth, pwsh 7)
 tools/build.sh, tools/serve.sh          bash shims that exec the pwsh scripts
 vendor/illuminate/<pkg>/tests/         engine security self-tests (shipped inside the packages)
