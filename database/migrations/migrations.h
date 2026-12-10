@@ -14,18 +14,23 @@ using Illuminate::Database::Schema;
 using Illuminate::Database::Migrations::Factory;
 using Illuminate::Database::Migrations::Migration;
 
+// Column specs may carry type suffixes ("score:real") — used by SQL drivers.
+
 class CreateUsersTable : public Migration {
 public:
     std::string name() const override { return "0001_01_01_000000_create_users_table"; }
     void up(Manager& database) override {
-        database.tableRef("users");
-        database.tableRef("password_reset_tokens");
-        database.tableRef("sessions");
+        Schema schema(database);
+        schema.create("users", {"id", "name:text", "email:text", "password:text",
+                                "api_token:text", "created_at:text"});
+        schema.create("password_reset_tokens", {"id", "email:text", "token:text"});
+        schema.create("sessions", {"id"});
     }
     void down(Manager& database) override {
-        database.dropTable("password_reset_tokens");
-        database.dropTable("sessions");
-        database.dropTable("users");
+        Schema schema(database);
+        schema.dropTableIfExists("password_reset_tokens");
+        schema.dropTableIfExists("sessions");
+        schema.dropTableIfExists("users");
     }
 };
 
@@ -33,12 +38,14 @@ class CreateCacheTable : public Migration {
 public:
     std::string name() const override { return "0001_01_01_000001_create_cache_table"; }
     void up(Manager& database) override {
-        database.tableRef("cache");
-        database.tableRef("cache_locks");
+        Schema schema(database);
+        schema.create("cache", {"id", "key:text", "value:text"});
+        schema.create("cache_locks", {"id", "key:text"});
     }
     void down(Manager& database) override {
-        database.dropTable("cache_locks");
-        database.dropTable("cache");
+        Schema schema(database);
+        schema.dropTableIfExists("cache_locks");
+        schema.dropTableIfExists("cache");
     }
 };
 
@@ -46,25 +53,26 @@ class CreateJobsTable : public Migration {
 public:
     std::string name() const override { return "0001_01_01_000002_create_jobs_table"; }
     void up(Manager& database) override {
-        database.tableRef("jobs");
-        database.tableRef("job_batches");
-        database.tableRef("failed_jobs");
+        Schema schema(database);
+        schema.create("jobs", {"id"});
+        schema.create("job_batches", {"id"});
+        schema.create("failed_jobs", {"id"});
     }
     void down(Manager& database) override {
-        database.dropTable("job_batches");
-        database.dropTable("failed_jobs");
-        database.dropTable("jobs");
+        Schema schema(database);
+        schema.dropTableIfExists("job_batches");
+        schema.dropTableIfExists("failed_jobs");
+        schema.dropTableIfExists("jobs");
     }
 };
 
-// First SchemaBuilder-backed migration: declares columns (metadata) instead of
-// the old tableRef() no-op — hasColumn/alter operations now work on `posts`.
+// First SchemaBuilder-backed migration with typed columns.
 class CreatePostsTable : public Migration {
 public:
     std::string name() const override { return "0001_01_01_000003_create_posts_table"; }
     void up(Manager& database) override {
         Schema schema(database);
-        schema.create("posts", {"id", "user_id", "title", "body"});
+        schema.create("posts", {"id", "user_id:int", "title:text", "body:text"});
     }
     void down(Manager& database) override {
         Schema schema(database);

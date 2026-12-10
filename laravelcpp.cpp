@@ -194,34 +194,40 @@ int main(int argc, char** argv) {
         return runArtisan(args, 1);
     }
 
-    if (args.size() < 2) {
-        printUsage();
-        return 0;
-    }
-
-    const std::string command = args[1];
-
-    if (command == "list" || command == "help" || command == "--help" || command == "-h") {
-        printUsage();
-        return 0;
-    }
-    if (command == "--version" || command == "-V" || command == "version") {
-        std::cout << "LaravelCpp " << Version << "\n";
-        return 0;
-    }
-    if (command == "new") {
-        if (args.size() < 3) {
-            std::cerr << "  Usage: laravelcpp new <name>\n";
-            return 1;
+    // Surface engine errors (SQL failures etc.) instead of silently aborting.
+    try {
+        if (args.size() < 2) {
+            printUsage();
+            return 0;
         }
-        return createApplication(fs::path(args[0]), args[2]);
-    }
-    if (command == "http") {
-        return runHttp(args);
-    }
-    if (command == "artisan") {
-        return runArtisan(args, 2);
-    }
 
-    return runArtisan(args, 1);
+        const std::string command = args[1];
+
+        if (command == "list" || command == "help" || command == "--help" || command == "-h") {
+            printUsage();
+            return 0;
+        }
+        if (command == "--version" || command == "-V" || command == "version") {
+            std::cout << "LaravelCpp " << Version << "\n";
+            return 0;
+        }
+        if (command == "new") {
+            if (args.size() < 3) {
+                std::cerr << "  Usage: laravelcpp new <name>\n";
+                return 1;
+            }
+            return createApplication(fs::path(args[0]), args[2]);
+        }
+        if (command == "http") {
+            return runHttp(args);
+        }
+        if (command == "artisan") {
+            return runArtisan(args, 2);
+        }
+
+        return runArtisan(args, 1);
+    } catch (const std::exception& exception) {
+        std::cerr << "\n  ERROR  " << exception.what() << "\n\n";
+        return 1;
+    }
 }

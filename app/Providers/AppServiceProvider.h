@@ -10,6 +10,7 @@
 #include "Illuminate/Contracts/Http/Middleware.h"
 #include "Illuminate/Database/Connection.h"
 #include "Illuminate/Database/Migrations/Migrator.h"
+#include "Illuminate/Database/SqliteConnection.h"
 #include "Illuminate/Foundation/Application.h"
 #include "Illuminate/Jwt/Jwt.h"
 #include "Illuminate/Jwt/JwkResolver.h"
@@ -52,9 +53,23 @@ public:
         auto& container = app_.container();
 
         container.singleton<Illuminate::Database::Manager>([this](Illuminate::Container&) {
-            const std::string path = app_.config()
-                .get("database.connections.json.path", "database/database.json").toString();
-            return std::make_shared<Illuminate::Database::Manager>(app_.basePath(path));
+            // Driver selection via config: DB_CONNECTION = json (default) | sqlite.
+            const auto databaseConfig = app_.config().get("database");
+            const std::string driver = databaseConfig["default"].toString();
+            if (driver == "sqlite") {
+#ifdef LARAVELCPP_HAVE_SQLITE
+                const std::string path = databaseConfig["connections"]["sqlite"]["database"]
+                                             .toString();
+                return std::make_shared<Illuminate::Database::Manager>(
+                    std::make_unique<Illuminate::Database::SqliteConnection>(
+                        app_.basePath(path)));
+#else
+                throw std::runtime_error("DB_CONNECTION=sqlite but this build has no sqlite3 driver.");
+#endif
+            }
+            const std::string path = databaseConfig["connections"]["json"]["path"].toString();
+            return std::make_shared<Illuminate::Database::Manager>(
+                std::make_unique<Illuminate::Database::JsonConnection>(app_.basePath(path)));
         });
 
         container.singleton<Illuminate::Database::Migrations::Migrator>([this](Illuminate::Container& container) {

@@ -8,6 +8,7 @@
   "dependencies": [
     "argon2",
     "openssl",
+    "sqlite3",
     {
       "name": "curl",
       "features": ["ssl"]

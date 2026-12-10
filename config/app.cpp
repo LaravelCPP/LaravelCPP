@@ -22,14 +22,20 @@ Illuminate::Support::Value loadAppConfig() {
 
 Illuminate::Support::Value loadDatabaseConfig() {
     using Illuminate::Support::Value;
-    Value connection = Value::object();
-    connection["driver"] = Illuminate::env("DB_CONNECTION", "json");
-    connection["path"] = Illuminate::env("DB_DATABASE", "database/database.json");
+
+    Value json = Value::object();
+    json["driver"] = "json";
+    json["path"] = Illuminate::env("DB_DATABASE", "database/database.json");
+
+    Value sqlite = Value::object();
+    sqlite["driver"] = "sqlite";
+    sqlite["database"] = Illuminate::env("DB_SQLITE", "database/database.sqlite");
 
     Value database = Value::object();
-    database["default"] = connection["driver"];
+    database["default"] = Illuminate::env("DB_CONNECTION", "json");
     database["connections"] = Value::object();
-    database["connections"]["json"] = connection;
+    database["connections"]["json"] = json;
+    database["connections"]["sqlite"] = sqlite;
     return database;
 }
 
