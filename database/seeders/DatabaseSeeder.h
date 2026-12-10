@@ -13,11 +13,28 @@ public:
     static void run() {
         seed(makeUser("Budi Santoso", "budi@example.com", "secret123", "token-budi"));
         seed(makeUser("Siti Aminah", "siti@example.com", "secret456", "token-siti"));
+        seedPosts();
     }
 
 private:
     static void seed(const Illuminate::Support::Value& user) {
         if (App::Models::User::firstWhere("email", user["email"]).isNull()) App::Models::User::create(user);
+    }
+
+    static void seedPosts() {
+        Illuminate::Support::Value budi = App::Models::User::firstWhere("email", "budi@example.com");
+        if (budi.isNull()) return;
+        Illuminate::Database::Manager& db = Illuminate::db();
+        if (db.query("posts").count() > 0) return;
+        for (const auto& [title, body] : std::vector<std::pair<std::string, std::string>>{
+                 {"Hello from LaravelCpp", "First seeded post."},
+                 {"ORM relations", "Eager-loaded hasMany via User::relations()."}}) {
+            Illuminate::Support::Value post = Illuminate::Support::Value::object();
+            post["user_id"] = budi["id"];
+            post["title"] = title;
+            post["body"] = body;
+            db.query("posts").create(post);
+        }
     }
 
     static Illuminate::Support::Value makeUser(const std::string& name, const std::string& email,

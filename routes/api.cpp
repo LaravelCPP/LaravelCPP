@@ -41,15 +41,15 @@ void registerApiRoutes(Illuminate::Application& app, Illuminate::Routing::Router
 
     router.get("/users/{user}", [&app](Request& request) {
         return app.make<App::Http::Controllers::Api::UserController>()->show(request);
-    })->middleware({"auth"})->name("api.users.show");
+    })->middleware({"auth:api"})->name("api.users.show");
 
     router.put("/users/{user}", [&app](Request& request) {
         return app.make<App::Http::Controllers::Api::UserController>()->update(request);
-    })->middleware({"auth"})->name("api.users.update");
+    })->middleware({"auth:api"})->name("api.users.update");
 
     router.delete_("/users/{user}", [&app](Request& request) {
         return app.make<App::Http::Controllers::Api::UserController>()->destroy(request);
-    })->middleware({"auth"})->name("api.users.destroy");
+    })->middleware({"auth:api"})->name("api.users.destroy");
 }
 
 }

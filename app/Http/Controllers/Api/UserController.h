@@ -44,6 +44,19 @@ public:
     Response show(Request& request) {
         Value user = App::Models::User::find(request.route("user"));
         if (user.isNull()) throw Illuminate::Http::Exceptions::NotFoundHttpException("User not found.");
+        // ?with=posts[,other] — eager-load declared relations onto the row.
+        std::vector<std::string> eager;
+        const std::string with = request.query("with").toString();
+        if (!with.empty())
+            for (const auto& name : Illuminate::Support::Str::split(with, ','))
+                eager.push_back(Illuminate::Support::Str::trim(name));
+        if (!eager.empty()) {
+            // with() operates on a row array — wrap, eager-load, unwrap.
+            Value list = Value::array();
+            list.push(user);
+            list = App::Models::User::with(list, eager);
+            if (list.isArray() && !list.items().empty()) user = list.items().front();
+        }
         Value payload = Value::object();
         payload["data"] = App::Models::User::present(user);
         return success(payload);
