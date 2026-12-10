@@ -26,9 +26,14 @@ pwsh tools\build.ps1
 # everything is dispatched through laravelcpp — bare invocations work
 .\laravelcpp.exe artisan serve       # PowerShell
 laravelcpp artisan serve             # cmd / Windows Terminal
-artisan serve                        # one-word shim -> laravelcpp artisan serve
+artisan serve                        # multi-call alias (same binary, no shim)
 pwsh tools\serve.ps1                 # helper: build + serve
 ```
+
+The runner also fixes its own working directory: invoked from anywhere, it
+changes into the project root it lives in, so `storage/`, `database/` and
+views always resolve. `artisan` is the same executable dispatched by its own
+name (busybox-style multi-call).
 
 On Linux/macOS the runner is `./laravelcpp` — its RPATH points into `bin/`,
 so it finds its shared libs without any `LD_LIBRARY_PATH` setup.
@@ -175,9 +180,8 @@ are thin shims so bash muscle-memory keeps working.
 | Security self-tests | `cmake -B build -DLARAVELCPP_BUILD_TESTS=ON` then `cmake --build build --config Release` → run `build/Release/*_selftest.exe` (test sources ship inside the engine packages, `vendor/illuminate/<pkg>/tests/`) |
 | One-shot request | `laravelcpp http GET /api/health` |
 
-> `artisan` is a one-word shim generated at the project root; everything is
-> dispatched through the self-contained `laravelcpp` runner (statically linked
-> on Windows — bare invocations need no PATH setup).
+> `artisan` is the multi-call alias of the same self-contained runner (built as
+> `artisan.exe`); bare invocations need no PATH setup on any platform.
 
 ## Command reference
 

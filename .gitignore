@@ -11,6 +11,8 @@ vendor/
 # Runtime layout: project runner at the root, shared libs in bin/
 laravelcpp
 laravelcpp.exe
+artisan
+artisan.exe
 bin/
 
 # Generated Windows command shims

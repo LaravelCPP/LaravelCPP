@@ -1,3 +1,4 @@
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -98,8 +99,8 @@ fs::path skeletonDirectory(const fs::path& executable) {
 void printUsage() {
     std::cout << "\n  LaravelCpp v" << Version << "\n\n";
     std::cout << "  Run from the project directory with the bundled runner:\n";
-    std::cout << "    artisan serve                     (cmd / windows terminal, after build)\n";
-    std::cout << "    .\\laravelcpp.exe artisan         (PowerShell, needs bin\\ on PATH)\n\n";
+    std::cout << "    laravelcpp artisan serve       (cmd / windows terminal / unix)\n";
+    std::cout << "    artisan serve                  (multi-call alias, same binary)\n\n";
     std::cout << "  Usage:\n";
     std::cout << "    laravelcpp new <name>                  Create a new application\n";
     std::cout << "    laravelcpp artisan <command> [options]  Run an Artisan command\n";
@@ -176,6 +177,22 @@ int main(int argc, char** argv) {
     std::vector<std::string> args;
     args.reserve(static_cast<std::size_t>(argc));
     for (int i = 0; i < argc; ++i) args.push_back(argv[i]);
+
+    // The runner lives in the project root: if invoked from another directory,
+    // change into the skeleton so basePath (storage/, database/, views) always
+    // resolves — `laravelcpp artisan serve` works from anywhere.
+    const fs::path skeleton = skeletonDirectory(fs::path(args[0]));
+    if (!skeleton.empty() && fs::current_path() != skeleton) fs::current_path(skeleton);
+
+    // Multi-call binary (busybox style): invoked as `artisan` -> the command
+    // group IS artisan (`artisan serve` == `laravelcpp artisan serve`; bare
+    // `artisan` == artisan list). Anything else keeps normal dispatch.
+    const std::string invokedAs = fs::path(args[0]).filename().string();
+    std::string invokedLower;
+    for (char c : invokedAs) invokedLower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    if (invokedLower == "artisan" || invokedLower == "artisan.exe") {
+        return runArtisan(args, 1);
+    }
 
     if (args.size() < 2) {
         printUsage();

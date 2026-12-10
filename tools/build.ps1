@@ -82,6 +82,9 @@ if (-not $built) { throw "Build artefact not found in $buildDir." }
 # Unix: shared libs go into bin/ (found via the runner's RPATH $ORIGIN/bin).
 $artifactDir = Split-Path -Parent $built
 Copy-Item -LiteralPath $built -Destination (Join-Path $project $binary) -Force
+# Multi-call alias: artisan(.exe) — same binary, dispatch via argv[0].
+$artisanBinary = if ($onWindows) { "artisan.exe" } else { "artisan" }
+Copy-Item -LiteralPath $built -Destination (Join-Path $project $artisanBinary) -Force
 if ($onWindows) {
     Get-ChildItem -LiteralPath $artifactDir -Filter *.dll -ErrorAction SilentlyContinue | ForEach-Object {
         Write-Warning "Static triplet expected, but found a DLL beside the artefact: $($_.Name)"
@@ -98,13 +101,9 @@ if ($onWindows) {
     }
 }
 
-# Windows artisan shim (one-word UX). The static exe is invoked bare — no PATH
-# manipulation needed, and laravelcpp.cmd is gone (bare `laravelcpp` now works
-# directly since the exe has no external DLLs).
-if ($onWindows) {
-    $artisanShim = "@echo off`r`n`"%~dp0laravelcpp.exe`" artisan %*`r`n"
-    Set-Content -LiteralPath (Join-Path $project "artisan.cmd") -Value $artisanShim -NoNewline
-}
+# No PATH shims needed: the runner is fully self-contained (Windows) and the
+# artisan alias is a real executable, not a .cmd — bare `artisan serve` works
+# in cmd (extension priority picks artisan.exe) and in pwsh (./artisan.exe).
 
 Write-Host "Build complete." -ForegroundColor Green
 Write-Host "From the project directory, run: laravelcpp artisan serve   (or: artisan serve)"
