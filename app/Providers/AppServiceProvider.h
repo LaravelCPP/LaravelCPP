@@ -11,6 +11,12 @@
 #include "Illuminate/Database/Connection.h"
 #include "Illuminate/Database/Migrations/Migrator.h"
 #include "Illuminate/Database/SqliteConnection.h"
+#ifdef LARAVELCPP_HAVE_MYSQL
+#include "Illuminate/Database/MySqlConnection.h"
+#endif
+#ifdef LARAVELCPP_HAVE_PGSQL
+#include "Illuminate/Database/PgConnection.h"
+#endif
 #include "Illuminate/Foundation/Application.h"
 #include "Illuminate/Jwt/Jwt.h"
 #include "Illuminate/Jwt/JwkResolver.h"
@@ -65,6 +71,36 @@ public:
                         app_.basePath(path)));
 #else
                 throw std::runtime_error("DB_CONNECTION=sqlite but this build has no sqlite3 driver.");
+#endif
+            }
+            if (driver == "mysql") {
+#ifdef LARAVELCPP_HAVE_MYSQL
+                Illuminate::Database::MySqlConnection::Options options;
+                const auto connection = databaseConfig["connections"]["mysql"];
+                options.host = connection["host"].toString();
+                options.port = static_cast<int>(connection["port"].asInt());
+                options.database = connection["database"].toString();
+                options.username = connection["username"].toString();
+                options.password = connection["password"].toString();
+                return std::make_shared<Illuminate::Database::Manager>(
+                    std::make_unique<Illuminate::Database::MySqlConnection>(options));
+#else
+                throw std::runtime_error("DB_CONNECTION=mysql but this build has no MySQL driver.");
+#endif
+            }
+            if (driver == "pgsql") {
+#ifdef LARAVELCPP_HAVE_PGSQL
+                Illuminate::Database::PgConnection::Options options;
+                const auto connection = databaseConfig["connections"]["pgsql"];
+                options.host = connection["host"].toString();
+                options.port = static_cast<int>(connection["port"].asInt());
+                options.database = connection["database"].toString();
+                options.username = connection["username"].toString();
+                options.password = connection["password"].toString();
+                return std::make_shared<Illuminate::Database::Manager>(
+                    std::make_unique<Illuminate::Database::PgConnection>(options));
+#else
+                throw std::runtime_error("DB_CONNECTION=pgsql but this build has no PostgreSQL driver.");
 #endif
             }
             const std::string path = databaseConfig["connections"]["json"]["path"].toString();

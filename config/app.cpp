@@ -31,11 +31,29 @@ Illuminate::Support::Value loadDatabaseConfig() {
     sqlite["driver"] = "sqlite";
     sqlite["database"] = Illuminate::env("DB_SQLITE", "database/database.sqlite");
 
+    Value mysql = Value::object();
+    mysql["driver"] = "mysql";
+    mysql["host"] = Illuminate::env("DB_HOST", "127.0.0.1");
+    mysql["port"] = Illuminate::env("DB_PORT", "3306").toString();
+    mysql["database"] = Illuminate::env("DB_DATABASE", "laravelcpp");
+    mysql["username"] = Illuminate::env("DB_USERNAME", "root");
+    mysql["password"] = Illuminate::env("DB_PASSWORD", "");
+
+    Value pgsql = Value::object();
+    pgsql["driver"] = "pgsql";
+    pgsql["host"] = Illuminate::env("DB_HOST", "127.0.0.1");
+    pgsql["port"] = Illuminate::env("DB_PORT", "5432").toString();
+    pgsql["database"] = Illuminate::env("DB_DATABASE", "laravelcpp");
+    pgsql["username"] = Illuminate::env("DB_USERNAME", "postgres");
+    pgsql["password"] = Illuminate::env("DB_PASSWORD", "");
+
     Value database = Value::object();
     database["default"] = Illuminate::env("DB_CONNECTION", "json");
     database["connections"] = Value::object();
     database["connections"]["json"] = json;
     database["connections"]["sqlite"] = sqlite;
+    database["connections"]["mysql"] = mysql;
+    database["connections"]["pgsql"] = pgsql;
     return database;
 }
 

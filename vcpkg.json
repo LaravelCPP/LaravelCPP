@@ -9,6 +9,8 @@
     "argon2",
     "openssl",
     "sqlite3",
+    "libmariadb",
+    "libpq",
     {
       "name": "curl",
       "features": ["ssl"]
