@@ -191,6 +191,18 @@ int main(int argc, char** argv) {
     std::string invokedLower;
     for (char c : invokedAs) invokedLower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (invokedLower == "artisan" || invokedLower == "artisan.exe") {
+        // Multi-call alias supports the meta flags too (artisan --version / -V / --help).
+        if (args.size() >= 2) {
+            const std::string& first = args[1];
+            if (first == "--version" || first == "-V" || first == "version") {
+                std::cout << "LaravelCpp " << Version << "\n";
+                return 0;
+            }
+            if (first == "--help" || first == "-h" || first == "help") {
+                printUsage();
+                return 0;
+            }
+        }
         return runArtisan(args, 1);
     }
 
