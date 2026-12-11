@@ -22,6 +22,8 @@
 #include "Illuminate/Jwt/JwkResolver.h"
 #include "Illuminate/Jwt/JwkResolverCurl.h"
 #include "Illuminate/Jwt/JwtGuard.h"
+#include "Illuminate/Queue/Queue.h"
+#include "Illuminate/Schedule/Schedule.h"
 #include "Illuminate/Support/ClassString.h"
 #include "Illuminate/Support/ServiceProvider.h"
 #include "Illuminate/View/Factory.h"
@@ -198,6 +200,41 @@ public:
         container.singleton<App::Services::GreetingService>([](Illuminate::Container&) {
             return std::make_shared<App::Services::GreetingService>();
         });
+
+        // Queue: sync (default, inline) or database (persisted through the
+        // active database connection — works on every engine driver).
+        container.singleton<Illuminate::Queue::Queue>([this](Illuminate::Container& c) {
+            const auto queueConfig = app_.config().get("queue");
+            const std::string connection = queueConfig["default"].toString();
+            const std::string defaultQueue = queueConfig["queue"].toString();
+            if (connection == "database")
+                return std::shared_ptr<Illuminate::Queue::Queue>(
+                    std::make_shared<Illuminate::Queue::DatabaseQueue>(
+                        *c.make<Illuminate::Database::Manager>(), defaultQueue));
+            return std::shared_ptr<Illuminate::Queue::Queue>(
+                std::make_shared<Illuminate::Queue::SyncQueue>());
+        });
+
+        // Demo handler: writes a row per processed job (end-to-end proof for
+        // POST /api/jobs -> artisan queue:work -> GET /api/job-results).
+        Illuminate::Queue::registerHandler("log_post", [this](Illuminate::Support::Value& payload) {
+            Illuminate::Support::Value row = Illuminate::Support::Value::object();
+            row["note"] = payload.has("note") ? payload["note"].toString() : "";
+            row["created_at"] = Illuminate::Queue::nowUnix();
+            app_.make<Illuminate::Database::Manager>()->query("job_results").create(row);
+        });
+
+        // Demo scheduled command (artisan schedule:run proof): queues a tick.
+        Illuminate::Schedule::Schedule::command("demo:queue-tick")
+            .everyMinute()
+            .run([this] {
+                auto queue = app_.container().make<Illuminate::Queue::Queue>();
+                queue->push("log_post", [] {
+                    Illuminate::Support::Value payload = Illuminate::Support::Value::object();
+                    payload["note"] = "scheduled tick";
+                    return payload;
+                }());
+            });
 
         bindMiddleware<App::Http::Middleware::TrustProxies>(container);
         bindMiddleware<App::Http::Middleware::HandleCors>(container);

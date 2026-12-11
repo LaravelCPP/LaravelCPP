@@ -187,5 +187,23 @@ if(LARAVELCPP_BUILD_TESTS)
     else()
         message(STATUS "db selftest not found in vendor/ — resolve packages first (pwsh tools/vendor.ps1).")
     endif()
+
+    set(QUEUE_SELFTEST_SRC ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/queue/tests/queue_selftest.cpp)
+    if(EXISTS ${QUEUE_SELFTEST_SRC})
+        add_executable(queue_selftest ${QUEUE_SELFTEST_SRC})
+        target_include_directories(queue_selftest PRIVATE ${FRAMEWORK_INCLUDES})
+        if(unofficial-sqlite3_FOUND)
+            target_link_libraries(queue_selftest PRIVATE unofficial::sqlite3::sqlite3)
+            target_compile_definitions(queue_selftest PRIVATE LARAVELCPP_HAVE_SQLITE)
+        endif()
+    endif()
+
+    set(SCHEDULE_SELFTEST_SRC ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/schedule/tests/schedule_selftest.cpp)
+    if(EXISTS ${SCHEDULE_SELFTEST_SRC})
+        add_executable(schedule_selftest
+            ${SCHEDULE_SELFTEST_SRC}
+            ${CMAKE_CURRENT_SOURCE_DIR}/vendor/illuminate/cache/Illuminate/Cache/Cache.cpp)
+        target_include_directories(schedule_selftest PRIVATE ${FRAMEWORK_INCLUDES})
+    endif()
 endif()
 

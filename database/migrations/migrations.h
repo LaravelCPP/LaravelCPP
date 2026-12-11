@@ -54,12 +54,19 @@ public:
     std::string name() const override { return "0001_01_01_000002_create_jobs_table"; }
     void up(Manager& database) override {
         Schema schema(database);
-        schema.create("jobs", {"id"});
+        // Queue storage (DatabaseQueue): the connection seam makes these work
+        // on every engine.
+        schema.create("jobs", {"id", "queue:text", "name:text", "payload:text",
+                                "available_at:int", "attempts:int", "reserved_at:int"});
+        schema.create("failed_jobs", {"id", "queue:text", "name:text", "payload:text",
+                                      "attempts:int", "failed_at:int"});
         schema.create("job_batches", {"id"});
-        schema.create("failed_jobs", {"id"});
+        // Demo handler output table (POST /api/jobs -> queue:work -> results).
+        schema.create("job_results", {"id", "note:text", "created_at:int"});
     }
     void down(Manager& database) override {
         Schema schema(database);
+        schema.dropTableIfExists("job_results");
         schema.dropTableIfExists("job_batches");
         schema.dropTableIfExists("failed_jobs");
         schema.dropTableIfExists("jobs");

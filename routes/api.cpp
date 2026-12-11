@@ -3,6 +3,8 @@
 #include "Illuminate/Foundation/Application.h"
 #include "Illuminate/Http/Request.h"
 #include "Illuminate/Http/Response.h"
+#include "Illuminate/Queue/Queue.h"
+#include "Illuminate/Support/Value.h"
 #include "app/Http/Controllers/Api/UserController.h"
 #include "app/Http/Controllers/HomeController.h"
 
@@ -11,6 +13,7 @@ namespace Routes {
 void registerApiRoutes(Illuminate::Application& app, Illuminate::Routing::Router& router) {
     using Illuminate::Http::Request;
     using Illuminate::Http::Response;
+    using Illuminate::Support::Value;
 
     router.get("/health", [&app](Request& request) {
         return app.make<App::Http::Controllers::HomeController>()->health(request);
@@ -34,6 +37,30 @@ void registerApiRoutes(Illuminate::Application& app, Illuminate::Routing::Router
     router.get("/me", [&app](Request& request) {
         return app.make<App::Http::Controllers::Api::UserController>()->me(request);
     })->middleware({"auth:api"})->name("api.me");
+
+    // Demo queue surface: push a job, inspect the queue size and results.
+    router.post("/jobs", [&app](Request& request) {
+        auto queue = app.make<Illuminate::Queue::Queue>();
+        queue->push(request.input("name", "log_post").toString(), request.all());
+        Value payload = Value::object();
+        payload["message"] = "Job pushed.";
+        return Illuminate::Http::Response::json(payload, 201);
+    })->name("api.jobs.push");
+
+    router.get("/jobs", [&app](Request& request) {
+        auto queue = app.make<Illuminate::Queue::Queue>();
+        Value payload = Value::object();
+        payload["size"] = queue->size();
+        return Illuminate::Http::Response::json(payload, 200);
+    })->name("api.jobs.size");
+
+    router.get("/job-results", [&app](Request& request) {
+        auto& database = *app.make<Illuminate::Database::Manager>();
+        Value rows = database.query("job_results").orderBy("id", false).get();
+        Value payload = Value::object();
+        payload["data"] = rows;
+        return Illuminate::Http::Response::json(payload, 200);
+    })->name("api.jobs.results");
 
     router.post("/users", [&app](Request& request) {
         return app.make<App::Http::Controllers::Api::UserController>()->store(request);

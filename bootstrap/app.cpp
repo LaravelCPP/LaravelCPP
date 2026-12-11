@@ -26,6 +26,7 @@ Illuminate::Application& bootstrap() {
     app.config().set("app", Config::loadAppConfig());
     app.config().set("database", Config::loadDatabaseConfig());
     app.config().set("auth", Config::loadAuthConfig());
+    app.config().set("queue", Config::loadQueueConfig());
 
     app.container().singleton<Illuminate::Contracts::Http::Kernel>([&app](Illuminate::Container&) {
         return std::make_shared<App::Http::Kernel>(app);

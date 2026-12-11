@@ -20,6 +20,8 @@
     "illuminate/hashing": "*",
     "illuminate/cache": "*",
     "illuminate/jwt": "*",
+    "illuminate/queue": "*",
+    "illuminate/schedule": "*",
     "illuminate/server": "*"
   },
   "autoload": {

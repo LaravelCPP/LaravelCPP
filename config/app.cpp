@@ -57,8 +57,17 @@ Illuminate::Support::Value loadDatabaseConfig() {
     return database;
 }
 
-Illuminate::Support::Value loadAuthConfig() {
+Illuminate::Support::Value loadQueueConfig() {
     using Illuminate::Support::Value;
+    Value queue = Value::object();
+    // sync (Laravel default) executes inline; database persists through the
+    // active database connection (any engine).
+    queue["default"] = Illuminate::env("QUEUE_CONNECTION", "sync");
+    queue["queue"] = Illuminate::env("QUEUE_QUEUE", "default");
+    return queue;
+}
+
+Illuminate::Support::Value loadAuthConfig() {    using Illuminate::Support::Value;
 
     Value web = Value::object();
     web["driver"] = "session";

@@ -1,11 +1,13 @@
 #pragma once
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <openssl/bio.h>
@@ -14,7 +16,11 @@
 #include <openssl/pem.h>
 #include <openssl/rsa.h>
 
+#include "Illuminate/Queue/Queue.h"
+#include "Illuminate/Schedule/Schedule.h"
+
 #include "Illuminate/Database/Migrations/Migrator.h"
+#include "Illuminate/Database/Schema.h"
 #include "Illuminate/Foundation/Application.h"
 #include "Illuminate/Http/Server.h"
 #include "Illuminate/Routing/Router.h"
@@ -43,6 +49,10 @@ public:
         if (command == "db:seed") return seed();
         if (command == "key:generate") return keyGenerate();
         if (command == "jwt:keys") return jwtKeys();
+        if (command == "queue:work") return queueWork(argc, argv);
+        if (command == "queue:table") return queueTable();
+        if (command == "schedule:run") return scheduleRun();
+        if (command == "schedule:work") return scheduleWork();
         if (command == "vendor:install" || command == "vendor:update") return vendorInstall(command);
         if (command == "vendor:list") return vendorList();
         if (command == "make:controller") return makeController(argc, argv);
@@ -66,6 +76,10 @@ private:
         std::cout << "  db:seed            Seed the database\n";
         std::cout << "  key:generate       Set the application key\n";
         std::cout << "  jwt:keys           Generate RS256 keypair for the api (jwt) guard\n";
+        std::cout << "  queue:work         Process queued jobs (--once for a single job)\n";
+        std::cout << "  queue:table        Create the jobs/failed_jobs tables\n";
+        std::cout << "  schedule:run       Run scheduled commands that are due\n";
+        std::cout << "  schedule:work      Start the scheduler loop (once a minute)\n";
         std::cout << "  vendor:install     Resolve and install engine packages into vendor/\n";
         std::cout << "  vendor:update      Re-resolve engine packages and refresh vendor/\n";
         std::cout << "  vendor:list        List installed engine packages\n";
@@ -219,8 +233,47 @@ private:
         return 0;
     }
 
-    int jwtKeys() {
-        // Generate a 2048-bit RSA keypair and write PEM files to storage/oauth/.
+    int queueWork(int argc, char** argv) {
+        const bool once = hasFlag(argc, argv, "--once");
+        auto queue = app_.make<Illuminate::Queue::Queue>();
+        const auto queueConfig = app_.config().get("queue");
+        const std::string connection = queueConfig["default"].toString();
+        std::cout << "  INFO  Processing jobs from the [" << connection << "] queue";
+        if (once) std::cout << " (once)";
+        std::cout << "...\n" << std::flush;
+        const long long processed = Illuminate::Queue::work(*queue, 3, queueConfig["queue"].toString(), once, 500);
+        std::cout << "  INFO  Processed " << processed << " job" << (processed == 1 ? "" : "s") << ".\n";
+        return 0;
+    }
+
+    int queueTable() {
+        auto& database = *app_.make<Illuminate::Database::Manager>();
+        Illuminate::Database::Schema schema(database);
+        schema.create("jobs", {"id", "queue:text", "name:text", "payload:text",
+                               "available_at:int", "attempts:int", "reserved_at:int"});
+        schema.create("failed_jobs", {"id", "queue:text", "name:text", "payload:text",
+                                      "attempts:int", "failed_at:int"});
+        std::cout << "  INFO  Queue tables ready (jobs, failed_jobs).\n";
+        return 0;
+    }
+
+    int scheduleRun() {
+        const int executed = Illuminate::Schedule::run();
+        std::cout << "  INFO  Ran " << executed << " scheduled command"
+                  << (executed == 1 ? "" : "s") << ".\n";
+        return 0;
+    }
+
+    int scheduleWork() {
+        std::cout << "  INFO  Scheduler started (schedule:run once a minute). Ctrl+C to stop.\n";
+        while (true) {
+            Illuminate::Schedule::run();
+            std::this_thread::sleep_for(std::chrono::seconds(60));
+        }
+        return 0;
+    }
+
+    int jwtKeys() {        // Generate a 2048-bit RSA keypair and write PEM files to storage/oauth/.
         // The api guard reads these via config auth.jwt.keys.{private,public}_file.
         // shortcut: low-level RSA keygen (deprecated in OpenSSL 3 but stable);
         //   EVP_PKEY_keygen would be the forward path — not worth it for a dev tool.
