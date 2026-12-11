@@ -57,7 +57,7 @@ runner into the new project's root.
 
 The framework is no longer a single `framework/` folder. It is split into
 Composer-style packages kept in the private registry repo
-[`stepanusjanu19/laravelcpp-packages`](https://github.com/stepanusjanu19/laravelcpp-packages)
+[`LaravelCPP/laravelcpp-packages`](https://github.com/LaravelCPP/laravelcpp-packages)
 (one `illuminate/*` directory per component, each with its own `package.json`
 and `require` list). The application declares what it needs in `laravelcpp.json`
 (the `composer.json` equivalent):
