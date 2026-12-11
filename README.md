@@ -67,7 +67,7 @@ and `require` list). The application declares what it needs in `laravelcpp.json`
   "repositories": [
     {
       "type": "url",
-      "url": "https://raw.githubusercontent.com/stepanusjanu19/laravelcpp-packages-dist/main",
+      "url": "https://raw.githubusercontent.com/LaravelCPP/laravelcpp-packages-dist/main",
       "sha256": "<sha256 of packages.json>"
     }
   ],
