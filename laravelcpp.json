@@ -6,7 +6,7 @@
     {
       "type": "url",
       "url": "https://raw.githubusercontent.com/LaravelCPP/laravelcpp-packages-dist/main",
-      "sha256": "06762aec83cedb5d09282b399193c2b3f91e7f7d18dddb4d4ff2c7b81ed4a909"
+      "sha256": "0afe5d98a14a1500cf8f110e47f306931610fd2ad9435ee9f0040e1221410077"
     }
   ],
   "require": {
