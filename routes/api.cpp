@@ -39,20 +39,21 @@ void registerApiRoutes(Illuminate::Application& app, Illuminate::Routing::Router
     })->middleware({"auth:api"})->name("api.me");
 
     // Demo queue surface: push a job, inspect the queue size and results.
+    // JWT-protected (auth:api) — these mutate/query application state.
     router.post("/jobs", [&app](Request& request) {
         auto queue = app.make<Illuminate::Queue::Queue>();
         queue->push(request.input("name", "log_post").toString(), request.all());
         Value payload = Value::object();
         payload["message"] = "Job pushed.";
         return Illuminate::Http::Response::json(payload, 201);
-    })->name("api.jobs.push");
+    })->middleware({"auth:api"})->name("api.jobs.push");
 
     router.get("/jobs", [&app](Request& request) {
         auto queue = app.make<Illuminate::Queue::Queue>();
         Value payload = Value::object();
         payload["size"] = queue->size();
         return Illuminate::Http::Response::json(payload, 200);
-    })->name("api.jobs.size");
+    })->middleware({"auth:api"})->name("api.jobs.size");
 
     router.get("/job-results", [&app](Request& request) {
         auto& database = *app.make<Illuminate::Database::Manager>();
@@ -60,7 +61,7 @@ void registerApiRoutes(Illuminate::Application& app, Illuminate::Routing::Router
         Value payload = Value::object();
         payload["data"] = rows;
         return Illuminate::Http::Response::json(payload, 200);
-    })->name("api.jobs.results");
+    })->middleware({"auth:api"})->name("api.jobs.results");
 
     router.post("/users", [&app](Request& request) {
         return app.make<App::Http::Controllers::Api::UserController>()->store(request);

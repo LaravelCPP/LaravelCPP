@@ -127,6 +127,19 @@ if(NOT WIN32)
     set_target_properties(laravelcpp PROPERTIES BUILD_RPATH "\$ORIGIN/bin")
 endif()
 
+# Deploy: POST_BUILD is the single owner of the root-artefact copy — works
+# identically for a direct `cmake --build` and for tools/build.ps1 (which then
+# only orchestrates vendor resolution, vcpkg and the Unix .so deployment).
+if(WIN32)
+    add_custom_command(TARGET laravelcpp POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:laravelcpp> ${CMAKE_SOURCE_DIR}/laravelcpp.exe
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:laravelcpp> ${CMAKE_SOURCE_DIR}/artisan.exe)
+else()
+    add_custom_command(TARGET laravelcpp POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:laravelcpp> ${CMAKE_SOURCE_DIR}/laravelcpp
+        COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:laravelcpp> ${CMAKE_SOURCE_DIR}/artisan)
+endif()
+
 if(WIN32)
     target_link_libraries(laravelcpp PRIVATE ws2_32)
 endif()

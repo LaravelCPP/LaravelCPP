@@ -76,15 +76,10 @@ $candidates = @(
 $built = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $built) { throw "Build artefact not found in $buildDir." }
 
-# Deploy: the runner goes to the project ROOT (it is the project's single
-# entry point — everything is dispatched through laravelcpp).
-# Windows: static build — nothing else to deploy, bin/ is not used.
-# Unix: shared libs go into bin/ (found via the runner's RPATH $ORIGIN/bin).
+# The exe deployment itself is owned by the CMake POST_BUILD step (also runs
+# on a direct `cmake --build`). This script only handles what CMake cannot:
+# the Unix shared-library deployment and a static-triplet sanity check.
 $artifactDir = Split-Path -Parent $built
-Copy-Item -LiteralPath $built -Destination (Join-Path $project $binary) -Force
-# Multi-call alias: artisan(.exe) — same binary, dispatch via argv[0].
-$artisanBinary = if ($onWindows) { "artisan.exe" } else { "artisan" }
-Copy-Item -LiteralPath $built -Destination (Join-Path $project $artisanBinary) -Force
 if ($onWindows) {
     Get-ChildItem -LiteralPath $artifactDir -Filter *.dll -ErrorAction SilentlyContinue | ForEach-Object {
         Write-Warning "Static triplet expected, but found a DLL beside the artefact: $($_.Name)"
